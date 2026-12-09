@@ -1,0 +1,205 @@
+AXIOM PLATFORM - REMAINING WORK & RESPONSIVENESS AUDIT
+Date: 2026-12-09
+Repository: d:\BE-Project
+================================================================================
+
+SUMMARY
+-------
+While REMAINING_PHASES_ROADMAP.md marks Phases 7 through 13 as completed, code
+inspection of apps/web, apps/local-api, apps/desktop, and packages/* shows
+several broken integrations, missing file-format extractors, static/hardcoded
+AI generators, incomplete Electron production packaging, unused shared monorepo
+packages, and mobile/tablet responsiveness issues in the main workspace shell.
+
+Verification Status as of 2026-12-09:
+- apps/web ESLint (`npm run lint --workspace=apps/web`): Passing
+- apps/web TypeScript (`npx tsc -p apps/web/tsconfig.json --noEmit`): Passing
+- apps/local-api Phase 4 & Part 1 verification: Passing (with `test_phase4.py` and Part 1 backend verification)
+
+
+================================================================================
+PART 1: CRITICAL BUGS & BROKEN INTEGRATIONS [COMPLETED]
+================================================================================
+
+1. [DONE] Exam Blueprint Field Mismatch & Marks/Weights Ignored
+   - Fixed `apps/local-api/app/ai/teacher/exam_builder.py` to emit canonical
+     question fields (`question_number`, `question_text`, `bloom_level`,
+     `unit_ref`, optional `or_option`), dynamically scale section counts to
+     match `total_marks`, allocate questions proportionally by `blooms_weights`,
+     and remain backward-compatible in `export_docx` / `_format_as_markdown`.
+   - Updated `ExamSection` in `apps/web/src/lib/api.ts` and question + OR choice
+     rendering in `apps/web/src/components/teacher/TeacherWorkspace.tsx`.
+
+2. [DONE] Broken `.rssh` Download Link in Package Inspector Modal
+   - Updated `apps/web/src/components/modals/RSSHPackageViewerModal.tsx` to
+     point the download link to `GET ${API_BASE_URL}/packages/download/${slug}`.
+
+3. [DONE] `.docx` and `.pptx` Document Ingestion Missing
+   - Implemented `_extract_from_docx` (`python-docx`) and `_extract_from_pptx`
+     (`python-pptx`) in `apps/local-api/app/rag/ingestion/extractor.py`.
+
+4. [DONE] Missing Imports in Teacher Document Analysis Endpoint
+   - Added `import json` and `import httpx` in
+     `apps/local-api/app/api/v1/endpoints/teacher.py`.
+
+5. [DONE] Vector Embedding Dimension Mismatch (384 vs 1536)
+   - Updated `inspect_package` in
+     `apps/local-api/app/api/v1/endpoints/packages.py` to read
+     `manifest_data.get("embedding_dimension", 384)`.
+   - Updated `RSSHPackageViewerModal.tsx` and `StudentWelcomeHub.tsx` to use
+     384 dimensions cleanly.
+
+
+================================================================================
+PART 2: STATIC / MOCKED LOGIC STILL REMAINING
+================================================================================
+
+1. Hardcoded Student & Teacher AI Generators (Not Dynamically Grounded)
+   - `apps/local-api/app/ai/student/quiz_generator.py`:
+     * Retrieves chunks from `HybridRetriever` only for `page_number` and
+       returns the same 4 hardcoded Machine Learning MCQs regardless of subject,
+       unit, or difficulty.
+   - `apps/local-api/app/ai/teacher/pyq_analyzer.py`:
+     * Returns 4 hardcoded Machine Learning predictions (`L1 vs L2`,
+       `Bias-Variance`, `Normal Equation`, `Logistic Regression`) for every
+       subject.
+   - `apps/local-api/app/ai/teacher/slide_generator.py`:
+     * Uses a fixed 5-slide template inserting only 1 truncated snippet
+       (`context_snippets[0][:130]`).
+   - Fix needed: Generate quizzes, PYQ predictions, and slide outlines
+     dynamically from subject SQLite/LanceDB chunks + local Ollama / configured
+     cloud LLM (with clean subject-aware fallbacks).
+
+2. Client-Side `setTimeout` Simulations & Dummy Downloads
+   - `apps/web/src/components/DownloadScreen.tsx` (lines 22-39):
+     * Clicking "Download .exe" generates a dummy plain-text Blob named
+       `Axiom-Setup-1.0.0.exe` instead of linking to a real installer artifact.
+   - `apps/web/src/app/page.tsx`:
+     * `handleAuthSuccess` (lines 493-524) simulates diagnostics steps with
+       nested `setTimeout` calls.
+     * `handleSendMessage` (line 620) and `handleEvaluateTeachBack` (line 656)
+       still contain `setTimeout` mock fallbacks when backend calls fail.
+   - `apps/web/src/components/student/StudentWelcomeHub.tsx` (lines 109-138):
+     * Uses timed `setTimeout` stages to simulate `.rssh` mounting rather than
+       awaiting real curriculum/vector readiness checks.
+
+3. ERP Data Persistence Gaps
+   - `apps/web/src/erp/supabase.ts`: Uses `localStorage` mock store unless
+     `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are configured.
+   - `apps/web/src/erp/components/ExamGradeCenter.tsx` (lines 86-89):
+     * `handleSaveMarks` only sets `saveSuccess(true)` with `setTimeout`;
+       edited student marks are not persisted via `ErpApi` (`localStorage` or
+       Supabase) and reset on reload.
+
+4. Deprecated Flashcards Leftover in Backend & Tests
+   - Flashcards UI was removed from `StudentWorkspace.tsx` and
+     `WorkspaceSidebar.tsx`, but `POST /api/v1/student/flashcards/generate`,
+     `FlashcardGenerator`, and flashcard tests in `tests/test_phase5.py` still
+     exist (note: `FlashcardGenerator.generate_study_plan` is still used by
+     `/student/study-plan`).
+
+
+================================================================================
+PART 3: DESKTOP PACKAGING, MONOREPO & RULES COMPLIANCE
+================================================================================
+
+1. Electron Desktop Packaging (`apps/desktop`) Incomplete
+   - Missing `apps/desktop/assets/` directory (`icon.ico`, `rssh-file.ico`,
+     `icon.png` referenced in `apps/desktop/package.json` and `src/main.js`).
+     Running `npm run package:desktop` / `electron-builder` will fail without them.
+   - Production renderer loading in `apps/desktop/src/main.js` (lines 100-120)
+     still attempts `http://127.0.0.1:7575` (Vite dev server) or
+     `http://127.0.0.1:8000` (FastAPI JSON root) instead of loading the built
+     `apps/web/dist/index.html` bundle or serving static assets from FastAPI.
+
+2. Shared Monorepo Packages Unused by `apps/web`
+   - `packages/common` and `packages/ui` contain TypeScript types and tokens,
+     but `apps/web/src` does not import `@axiom/common` or `@axiom/ui`; types
+     and styling tokens remain duplicated in `apps/web/src/lib/api.ts` and
+     `apps/web/src/erp/types.ts`.
+
+3. Backend Console Emoji Log
+   - `apps/local-api/app/main.py` (lines 19, 20, 23) prints emoji characters in
+     startup/shutdown console logs (note: `apps/web/src` is clean of arrows and
+     emojis).
+
+
+================================================================================
+PART 4: RESPONSIVENESS ISSUES (MOBILE & TABLET AUDIT)
+================================================================================
+
+Summary:
+Onboarding and landing screens (`WelcomeScreen`, `RoleSelectionScreen`,
+`AuthScreen`, `SystemCheckScreen`, `ModelRecommendationScreen`) have recent
+mobile responsiveness fixes (`min-h-[100dvh]`, `overflow-x-hidden`, responsive
+grids). However, the main workspace shell and several workspace tabs/modals are
+NOT responsive on mobile or narrow viewports (< 768px).
+
+1. Workspace Sidebar Blocks Mobile Screens (CRITICAL)
+   - File: `apps/web/src/components/workspace/WorkspaceSidebar.tsx` (lines 103-106)
+   - Issue: Always renders inline as `w-72 sm:w-80` (288px wide on mobile) with
+     `isCollapsed` defaulting to `false`. On a 375px phone, 288px is consumed by
+     the sidebar, leaving only 87px for `<main>`.
+   - Fix needed: Convert sidebar into a slide-over mobile drawer below `md:`
+     with a hamburger toggle in `WorkspaceHeader` (and keep inline collapsible
+     sidebar on `md:flex`).
+
+2. Workspace Header & Dropdown Overflow (CRITICAL)
+   - File: `apps/web/src/components/workspace/WorkspaceHeader.tsx` (lines 87-196)
+   - Issue:
+     * Single-row `flex items-center justify-between` breadcrumb + `Workspace Menu`
+       lacks `min-w-0` and responsive collapsing/truncation on narrow screens.
+     * Unit dropdown uses fixed `w-96` (384px, wider than 375px phones) and
+       Workspace Menu uses fixed `w-80` (320px) without `max-w-[calc(100vw-2rem)]`.
+   - Fix needed: Add mobile sidebar menu button, allow breadcrumb truncation,
+     constrain dropdown widths (`w-[calc(100vw-2rem)] sm:w-96` / `sm:w-80`).
+
+3. Viewport Height & Width Units
+   - Files: `apps/web/index.html` (line 19), `apps/web/src/app/page.tsx` (line 790)
+   - Issue: Uses `w-screen` and `h-screen` instead of `w-full` and `h-[100dvh]`,
+     which can clip bottom content behind mobile browser toolbars and cause
+     horizontal overflow when scrollbars are present.
+
+4. Unwrapped / Clipped Modals on Mobile
+   - `apps/web/src/components/modals/RSSHPackageViewerModal.tsx` (line 176):
+     4-tab bar lacks `overflow-x-auto` or `flex-wrap`, causing tabs to squash
+     or overflow on phones.
+   - `apps/web/src/components/modals/AIModelSettingsModal.tsx` (lines 201, 326):
+     Execution mode selector uses `grid-cols-3` without `grid-cols-1 sm:grid-cols-3`,
+     and the API key input + "Test Key" button row lacks mobile stacking.
+
+5. Student Workspace Responsiveness Gaps
+   - File: `apps/web/src/components/student/StudentWorkspace.tsx`
+   - Line 880-882 (PYQ Tab): `<table className="w-full ...">` sits inside
+     `overflow-hidden` without `overflow-x-auto`, clipping columns on mobile.
+   - Line 1021 (Study Planner Tab): Day row uses `flex items-center justify-between`
+     without `flex-col sm:flex-row`, cramping focus text + badges on phones.
+   - Line 406 (Chat Tab): Message footer ("Grounded in" sources + Copy button)
+     lacks `flex-wrap gap-2`.
+
+6. Teacher Workspace & Welcome Hub Responsiveness Gaps
+   - `apps/web/src/components/teacher/TeacherWorkspace.tsx`:
+     * Document Upload header (line 371) with `AppleSelect` + `w-36` input lacks
+       `flex-col sm:flex-row` / `flex-wrap`.
+     * Bloom sliders grid (line 596) uses `grid-cols-2` instead of `grid-cols-1 sm:grid-cols-2`.
+     * Exam header (line 684) and Slides header (line 804) lack `flex-col sm:flex-row`.
+   - `apps/web/src/components/student/StudentWelcomeHub.tsx` (line 141) and
+     `apps/web/src/components/teacher/TeacherWelcomeHub.tsx` (line 103):
+     * Both use `h-full flex flex-col justify-center` inside an `overflow-y-auto`
+       parent; when content exceeds viewport height on phones/short laptops, the
+       top header clips above the scroll area. Should use `min-h-full` with
+       `my-auto` on inner content or `justify-start sm:justify-center`.
+     * `StudentWelcomeHub.tsx` (line 154) header row lacks `flex-wrap`.
+     * `TeacherWelcomeHub.tsx` (lines 176, 238) uses `grid-cols-2` without
+       `grid-cols-1 sm:grid-cols-2`.
+
+7. Minor Header/Footer & Resize Gaps on Onboarding Screens
+   - `apps/web/src/components/ArchitectureScreen.tsx` (lines 69, 548) and
+     `apps/web/src/components/DownloadScreen.tsx` (lines 50, 223):
+     3-item top headers and bottom footers can cramp on very narrow phones
+     (< 400px); headers/footers should wrap or simplify brand label on `xs`.
+   - `apps/web/src/components/OnboardingStepper.tsx` (lines 174, 203):
+     Step 2 header and Gemini input row lack `flex-col sm:flex-row` on mobile.
+   - `apps/web/src/components/Stepper.tsx` (lines 210-212):
+     `SlideTransition` measures height only on `[children, onHeightReady]`, so
+     resizing the window on a step can leave the animated container height stale.

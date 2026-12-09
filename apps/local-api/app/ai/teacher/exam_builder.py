@@ -85,17 +85,29 @@ class ExamPaperBuilder:
                 {"unit_number": 4, "title": f"{subject_name} Applied Engineering & Systems", "description": "Real-world scalability, reliability, case studies"}
             ]
 
-        # 3. Derive syllabus topics and build questions dynamically
+        # 3. Derive syllabus topics and allocate section counts + Bloom's levels
         parsed_topics = self._extract_topics_from_units(units_info)
+        count_a, count_b, count_c = self._plan_section_counts(total_marks)
+        blooms_a, blooms_b, blooms_c = self._allocate_blooms_levels(
+            count_a, count_b, count_c, blooms_weights
+        )
 
-        # Section A: Short Answer (2 marks each, Remember / Understand) - 5 questions = 10 Marks
-        sec_a_questions = self._build_section_a(parsed_topics, pyqs_info, units_info)
+        # Section A: Short Answer (2 marks each)
+        sec_a_questions = self._build_section_a(parsed_topics, pyqs_info, count_a, blooms_a)
 
-        # Section B: Medium Answer (5 marks each, Understand / Apply) - 3 questions = 15 Marks
-        sec_b_questions = self._build_section_b(parsed_topics, pyqs_info, units_info)
+        # Section B: Medium Answer (5 marks each)
+        sec_b_questions = self._build_section_b(
+            parsed_topics, pyqs_info, count_b, blooms_b, start_number=2
+        )
 
-        # Section C: Long Answer (10 marks each, Apply / Analyze / Evaluate) - 2 questions = 20 Marks
-        sec_c_questions = self._build_section_c(parsed_topics, pyqs_info, units_info)
+        # Section C: Long Answer (10 marks each)
+        sec_c_questions = self._build_section_c(
+            parsed_topics, pyqs_info, count_c, blooms_c, start_number=2 + count_b
+        )
+
+        sec_a_marks = count_a * 2
+        sec_b_marks = count_b * 5
+        sec_c_marks = count_c * 10
 
         exam_paper: Dict[str, Any] = {
             "title": f"{subject_name} - {exam_title}",
@@ -106,25 +118,25 @@ class ExamPaperBuilder:
             "total_marks": total_marks,
             "blooms_distribution": blooms_weights,
             "instructions": [
-                "Answer all questions in Section A.",
-                "Answer any two questions from Section B.",
-                "Answer any two questions from Section C.",
+                f"Answer all {count_a} questions in Section A ({sec_a_marks} Marks).",
+                f"Answer all {count_b} questions from Section B using internal OR choices where provided ({sec_b_marks} Marks).",
+                f"Answer all {count_c} questions from Section C using internal OR choices where provided ({sec_c_marks} Marks).",
                 "Assume suitable data wherever necessary.",
                 "Draw neat diagrams and cite standard formulations where required."
             ],
             "sections": [
                 {
-                    "section_name": "Section A (Short Answer Questions - 10 Marks)",
+                    "section_name": f"Section A (Short Answer Questions - {sec_a_marks} Marks)",
                     "marks_per_question": 2,
                     "questions": sec_a_questions
                 },
                 {
-                    "section_name": "Section B (Medium Answer Questions - 15 Marks)",
+                    "section_name": f"Section B (Medium Answer Questions - {sec_b_marks} Marks)",
                     "marks_per_question": 5,
                     "questions": sec_b_questions
                 },
                 {
-                    "section_name": "Section C (Comprehensive & Design Questions - 20 Marks)",
+                    "section_name": f"Section C (Comprehensive & Design Questions - {sec_c_marks} Marks)",
                     "marks_per_question": 10,
                     "questions": sec_c_questions
                 }
@@ -232,15 +244,19 @@ class ExamPaperBuilder:
             sec_run.font.color.rgb = RGBColor(0x1E, 0x40, 0xAF)
 
             for q in sec.get("questions", []):
+                q_num = q.get("question_number") or q.get("q_number", "")
+                q_text = q.get("question_text") or q.get("question", "")
+                q_bloom = q.get("bloom_level") or q.get("taxonomy", "General")
+
                 qp = doc.add_paragraph()
                 qp.paragraph_format.space_after = Pt(3)
                 
-                num_run = qp.add_run(f"{q.get('q_number', '')}. ")
+                num_run = qp.add_run(f"{q_num}. ")
                 num_run.bold = True
                 
-                text_run = qp.add_run(f"{q.get('question', '')} ")
+                qp.add_run(f"{q_text} ")
                 
-                tax_run = qp.add_run(f"[{q.get('taxonomy', 'General')}] ")
+                tax_run = qp.add_run(f"[{q_bloom}] ")
                 tax_run.italic = True
                 tax_run.font.size = Pt(9.5)
                 tax_run.font.color.rgb = RGBColor(0x6B, 0x72, 0x80)
@@ -260,7 +276,7 @@ class ExamPaperBuilder:
                     
                     or_p.add_run(f"{q.get('or_option')} ")
                     
-                    or_tax_run = or_p.add_run(f"[{q.get('taxonomy', 'General')}] ")
+                    or_tax_run = or_p.add_run(f"[{q_bloom}] ")
                     or_tax_run.italic = True
                     or_tax_run.font.size = Pt(9.5)
                     or_tax_run.font.color.rgb = RGBColor(0x6B, 0x72, 0x80)
@@ -291,36 +307,108 @@ class ExamPaperBuilder:
             })
         return topics
 
+    def _plan_section_counts(self, total_marks: int) -> tuple[int, int, int]:
+        """Distributes marks across Sections A (2M), B (5M), and C (10M) matching ~20/30/50 split."""
+        target = max(2, int(total_marks or 100))
+        best = (5, 3, 2)
+        best_diff = 10**9
+        best_ratio_err = float(10**9)
+
+        max_c = target // 10
+        for c in range(max_c + 1):
+            if target >= 17 and c == 0:
+                continue
+            rem_after_c = target - c * 10
+            max_b = rem_after_c // 5
+            for b in range(max_b + 1):
+                if target >= 17 and b == 0:
+                    continue
+                rem_after_b = rem_after_c - b * 5
+                a = rem_after_b // 2
+                if target >= 17 and a == 0:
+                    continue
+                achieved = a * 2 + b * 5 + c * 10
+                diff = abs(target - achieved)
+                ratio_err = (
+                    abs((a * 2) / target - 0.20)
+                    + abs((b * 5) / target - 0.30)
+                    + abs((c * 10) / target - 0.50)
+                )
+                if (diff, ratio_err) < (best_diff, best_ratio_err):
+                    best_diff = diff
+                    best_ratio_err = ratio_err
+                    best = (a, b, c)
+        return best
+
+    def _allocate_blooms_levels(
+        self,
+        count_a: int,
+        count_b: int,
+        count_c: int,
+        blooms_weights: Dict[str, int]
+    ) -> tuple[List[str], List[str], List[str]]:
+        """Maps percentage Bloom weights into per-question levels ordered from foundational to higher-order."""
+        total_q = count_a + count_b + count_c
+        if total_q <= 0:
+            return [], [], []
+
+        clean_weights = {str(k): max(0, float(v)) for k, v in (blooms_weights or {}).items() if float(v) > 0}
+        if not clean_weights:
+            clean_weights = {"Remember": 20.0, "Understand": 30.0, "Apply": 30.0, "Analyze": 20.0}
+
+        order_rank = {
+            "remember": 0,
+            "understand": 1,
+            "apply": 2,
+            "analyze": 3,
+            "evaluate": 4,
+            "create": 5,
+        }
+        ordered_keys = sorted(clean_weights.keys(), key=lambda k: (order_rank.get(k.lower(), 99), k))
+        total_w = sum(clean_weights.values())
+
+        # Largest-remainder allocation across total_q
+        exact_shares = [(k, (clean_weights[k] / total_w) * total_q) for k in ordered_keys]
+        counts = {k: int(share) for k, share in exact_shares}
+        remainder = total_q - sum(counts.values())
+        for k, share in sorted(exact_shares, key=lambda item: item[1] - int(item[1]), reverse=True)[:remainder]:
+            counts[k] += 1
+
+        pool: List[str] = []
+        for k in ordered_keys:
+            pool.extend([k] * counts[k])
+
+        return pool[:count_a], pool[count_a:count_a + count_b], pool[count_a + count_b:]
+
     def _build_section_a(
         self,
         topics: List[Dict[str, Any]],
         pyqs: List[Dict[str, Any]],
-        units: List[Dict[str, Any]]
+        count: int,
+        blooms_levels: List[str]
     ) -> List[Dict[str, Any]]:
-        """Constructs 5 short-answer questions (2 marks each) mapped to syllabus units."""
+        """Constructs short-answer questions (2 marks each) mapped to syllabus units."""
         questions = []
-        q_labels = ["1.a", "1.b", "1.c", "1.d", "1.e"]
-
-        # Prioritize real 2-mark PYQs if present
         short_pyqs = [p for p in pyqs if p.get("marks", 0) <= 3]
 
-        for idx, lbl in enumerate(q_labels):
+        for idx in range(count):
+            lbl = f"1.{chr(97 + idx)}" if idx < 26 else f"1.{idx + 1}"
+            t_idx = idx % len(topics)
+            top = topics[t_idx]
+            bloom_level = blooms_levels[idx] if idx < len(blooms_levels) else ("Remember" if idx % 2 == 0 else "Understand")
+
             if idx < len(short_pyqs):
                 pq = short_pyqs[idx]
                 questions.append({
-                    "q_number": lbl,
-                    "question": pq["question_text"],
+                    "question_number": lbl,
+                    "question_text": pq["question_text"],
                     "marks": 2,
-                    "taxonomy": "Remember",
-                    "unit": pq.get("unit_id") or f"Unit {(idx % len(topics)) + 1}"
+                    "bloom_level": bloom_level,
+                    "unit_ref": pq.get("unit_id") or top["unit_label"]
                 })
                 continue
 
-            # Dynamically derive from unit topic
-            t_idx = idx % len(topics)
-            top = topics[t_idx]
             sub = top["subtopics"][idx % len(top["subtopics"])]
-
             templates = [
                 f"State the primary definition and role of {sub}.",
                 f"Distinguish between theoretical objectives and practical constraints in {sub}.",
@@ -330,11 +418,11 @@ class ExamPaperBuilder:
             ]
 
             questions.append({
-                "q_number": lbl,
-                "question": templates[idx % len(templates)],
+                "question_number": lbl,
+                "question_text": templates[idx % len(templates)],
                 "marks": 2,
-                "taxonomy": "Remember" if idx % 2 == 0 else "Understand",
-                "unit": top["unit_label"]
+                "bloom_level": bloom_level,
+                "unit_ref": top["unit_label"]
             })
 
         return questions
@@ -343,36 +431,44 @@ class ExamPaperBuilder:
         self,
         topics: List[Dict[str, Any]],
         pyqs: List[Dict[str, Any]],
-        units: List[Dict[str, Any]]
+        count: int,
+        blooms_levels: List[str],
+        start_number: int = 2
     ) -> List[Dict[str, Any]]:
-        """Constructs 3 analytical questions (5 marks each) with optional OR choices."""
+        """Constructs analytical questions (5 marks each) with optional OR choices."""
         questions = []
         med_pyqs = [p for p in pyqs if 4 <= p.get("marks", 0) <= 6]
 
-        for i in range(3):
-            q_num = str(i + 2)
+        for i in range(count):
+            q_num = str(start_number + i)
             t_idx = i % len(topics)
             top = topics[t_idx]
-            sub_main = top["subtopics"][0] if top["subtopics"] else top["clean_title"]
-            sub_alt = top["subtopics"][1] if len(top["subtopics"]) > 1 else f"alternative techniques for {top['clean_title']}"
+            sub_main = top["subtopics"][i % len(top["subtopics"])] if top["subtopics"] else top["clean_title"]
+            sub_alt = top["subtopics"][(i + 1) % len(top["subtopics"])] if len(top["subtopics"]) > 1 else f"alternative techniques for {top['clean_title']}"
+            bloom_level = blooms_levels[i] if i < len(blooms_levels) else ("Apply" if i % 2 == 0 else "Understand")
 
             if i < len(med_pyqs):
                 pq = med_pyqs[i]
                 questions.append({
-                    "q_number": q_num,
-                    "question": pq["question_text"],
+                    "question_number": q_num,
+                    "question_text": pq["question_text"],
                     "marks": 5,
-                    "taxonomy": "Apply",
-                    "unit": top["unit_label"],
+                    "bloom_level": bloom_level,
+                    "unit_ref": pq.get("unit_id") or top["unit_label"],
                     "or_option": f"Explain the architectural mechanisms and execution pipeline of {sub_alt}."
                 })
             else:
+                templates = [
+                    f"Analyze the working principles of {sub_main}. Formulate the operational sequence or mathematical formulation.",
+                    f"Illustrate the end-to-end execution workflow of {sub_main} with a labeled schematic and complexity bounds.",
+                    f"Apply {sub_main} to a practical engineering scenario in {top['clean_title']}, detailing parameter choices."
+                ]
                 questions.append({
-                    "q_number": q_num,
-                    "question": f"Analyze the working principles of {sub_main}. Formulate the operational sequence or mathematical formulation.",
+                    "question_number": q_num,
+                    "question_text": templates[i % len(templates)],
                     "marks": 5,
-                    "taxonomy": "Apply" if i % 2 == 0 else "Understand",
-                    "unit": top["unit_label"],
+                    "bloom_level": bloom_level,
+                    "unit_ref": top["unit_label"],
                     "or_option": f"Compare and contrast {sub_main} with {sub_alt} in terms of computational complexity and runtime trade-offs."
                 })
 
@@ -382,36 +478,42 @@ class ExamPaperBuilder:
         self,
         topics: List[Dict[str, Any]],
         pyqs: List[Dict[str, Any]],
-        units: List[Dict[str, Any]]
+        count: int,
+        blooms_levels: List[str],
+        start_number: int = 5
     ) -> List[Dict[str, Any]]:
-        """Constructs 2 comprehensive/design questions (10 marks each)."""
+        """Constructs comprehensive/design questions (10 marks each)."""
         questions = []
         long_pyqs = [p for p in pyqs if p.get("marks", 0) >= 8]
 
-        for i in range(2):
-            q_num = str(i + 5)
-            # Take later units (more comprehensive)
-            t_idx = min(len(topics) - 1, i + 2) if len(topics) > 2 else i % len(topics)
+        for i in range(count):
+            q_num = str(start_number + i)
+            t_idx = (len(topics) - 1 - (i % len(topics))) if len(topics) > 0 else 0
             top = topics[t_idx]
-            sub = top["subtopics"][-1] if top["subtopics"] else top["clean_title"]
+            sub = top["subtopics"][i % len(top["subtopics"])] if top["subtopics"] else top["clean_title"]
+            bloom_level = blooms_levels[i] if i < len(blooms_levels) else "Analyze"
 
             if i < len(long_pyqs):
                 pq = long_pyqs[i]
                 questions.append({
-                    "q_number": q_num,
-                    "question": pq["question_text"],
+                    "question_number": q_num,
+                    "question_text": pq["question_text"],
                     "marks": 10,
-                    "taxonomy": "Analyze / Evaluate",
-                    "unit": top["unit_label"],
+                    "bloom_level": bloom_level,
+                    "unit_ref": pq.get("unit_id") or top["unit_label"],
                     "or_option": f"Design an end-to-end framework leveraging {sub}. Discuss fault scenarios, recovery protocols, and performance metrics."
                 })
             else:
+                templates = [
+                    f"Design a complete architecture integrating {top['clean_title']}. Specify the input pipeline, objective formulation, failure mitigation, and evaluation criteria.",
+                    f"Critically examine scalability bottlenecks in {sub} and derive a systematic optimization methodology with formal justification."
+                ]
                 questions.append({
-                    "q_number": q_num,
-                    "question": f"Design a complete architecture integrating {top['clean_title']}. Specify the input pipeline, loss/objective formulation, failure mitigation, and evaluation criteria.",
+                    "question_number": q_num,
+                    "question_text": templates[i % len(templates)],
                     "marks": 10,
-                    "taxonomy": "Analyze / Evaluate",
-                    "unit": top["unit_label"],
+                    "bloom_level": bloom_level,
+                    "unit_ref": top["unit_label"],
                     "or_option": f"Critically evaluate {sub} for large-scale enterprise deployments. How does it handle edge cases and maintain consistency under load?"
                 })
 
@@ -425,17 +527,26 @@ class ExamPaperBuilder:
             "### Section A (Short Answer - 2 Marks each)",
         ]
         for q in sec_a:
-            md.append(f"* **{q['q_number']}.** {q['question']} `[{q['taxonomy']}]` (2 Marks)")
+            q_num = q.get("question_number") or q.get("q_number", "")
+            q_text = q.get("question_text") or q.get("question", "")
+            q_bloom = q.get("bloom_level") or q.get("taxonomy", "General")
+            md.append(f"* **{q_num}.** {q_text} `[{q_bloom}]` (2 Marks)")
 
         md.append("\n### Section B (Medium Answer - 5 Marks each)")
         for q in sec_b:
-            md.append(f"* **{q['q_number']}.** {q['question']} `[{q['taxonomy']}]` (5 Marks)")
+            q_num = q.get("question_number") or q.get("q_number", "")
+            q_text = q.get("question_text") or q.get("question", "")
+            q_bloom = q.get("bloom_level") or q.get("taxonomy", "General")
+            md.append(f"* **{q_num}.** {q_text} `[{q_bloom}]` (5 Marks)")
             if "or_option" in q:
                 md.append(f"  * **OR:** {q['or_option']}")
 
         md.append("\n### Section C (Comprehensive Analysis - 10 Marks each)")
         for q in sec_c:
-            md.append(f"* **{q['q_number']}.** {q['question']} `[{q['taxonomy']}]` (10 Marks)")
+            q_num = q.get("question_number") or q.get("q_number", "")
+            q_text = q.get("question_text") or q.get("question", "")
+            q_bloom = q.get("bloom_level") or q.get("taxonomy", "General")
+            md.append(f"* **{q_num}.** {q_text} `[{q_bloom}]` (10 Marks)")
             if "or_option" in q:
                 md.append(f"  * **OR:** {q['or_option']}")
 

@@ -721,18 +721,26 @@ export function TeacherWorkspace({
                     <span className="font-semibold block mb-2" style={{ color: sectionColors[sIdx] || "#0071e3" }}>
                       {section.section_name}
                     </span>
-                    <div className="space-y-2">
+                    <div className="space-y-2.5">
                       {section.questions.map((q, qIdx) => (
-                        <div key={qIdx} className="flex justify-between items-start gap-3">
-                          <p className="text-[#a1a1a6] flex-1">
-                            {q.question_number || qIdx + 1}. {q.question_text}
-                          </p>
-                          <div className="flex items-center gap-2 shrink-0">
-                            <span className="px-2 py-0.5 rounded-full bg-white/5 text-[#86868b] text-[10px]">
-                              {q.bloom_level}
-                            </span>
-                            <span className="text-white font-mono text-[10px]">{q.marks}M</span>
+                        <div key={qIdx} className="space-y-1">
+                          <div className="flex justify-between items-start gap-3">
+                            <p className="text-[#a1a1a6] flex-1">
+                              {q.question_number || qIdx + 1}. {q.question_text}
+                            </p>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span className="px-2 py-0.5 rounded-full bg-white/5 text-[#86868b] text-[10px]">
+                                {q.bloom_level}
+                              </span>
+                              <span className="text-white font-mono text-[10px]">{q.marks}M</span>
+                            </div>
                           </div>
+                          {q.or_option && (
+                            <div className="pl-4 text-[11px] text-[#86868b]">
+                              <span className="text-[#ff9f0a] font-semibold mr-1.5">OR</span>
+                              {q.or_option}
+                            </div>
+                          )}
                         </div>
                       ))}
                     </div>

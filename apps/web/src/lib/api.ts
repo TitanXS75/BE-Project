@@ -472,11 +472,12 @@ export interface ExamSection {
   section_name: string;
   marks_per_question: number;
   questions: Array<{
-    question_number: number;
+    question_number: string | number;
     question_text: string;
     marks: number;
     bloom_level: string;
     unit_ref: string;
+    or_option?: string;
     marking_key?: string;
   }>;
 }

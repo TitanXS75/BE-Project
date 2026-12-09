@@ -256,7 +256,7 @@ async def inspect_package(package_id: str):
         "vectors": {
             "status": "mounted" if vectors_exist else "ready",
             "engine": "LanceDB Embedded (Dense)",
-            "dimensions": 1536,
+            "dimensions": manifest_data.get("embedding_dimension", 384),
             "metric": "Cosine Similarity (1 - cos(θ))",
             "indexed_chunks": vectors_indexed_count if vectors_indexed_count > 0 else total_chunks,
             "storage_bytes": vectors_size_bytes

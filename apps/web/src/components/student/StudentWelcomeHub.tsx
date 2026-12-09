@@ -94,7 +94,7 @@ export function StudentWelcomeHub({
   const mountStages = [
     { label: `Reading package archive (${selected.replace(/\s+/g, "-")}-2026.rssh)...`, progress: 25 },
     { label: "Unpacking SQLite relational curriculum schema (subject.db)...", progress: 55 },
-    { label: "Mounting LanceDB 1536-dim vector indices (dense chunks)...", progress: 85 },
+    { label: "Mounting LanceDB 384-dim vector indices (dense chunks)...", progress: 85 },
     { label: "Course syllabus grounded & ready for AI Tutor.", progress: 100 }
   ];
 

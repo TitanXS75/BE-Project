@@ -99,7 +99,7 @@ export function RSSHPackageViewerModal({
             vectors: {
               status: "mounted",
               engine: "LanceDB Embedded (Dense)",
-              dimensions: 1536,
+              dimensions: 384,
               metric: "Cosine Similarity (1 - cos(θ))",
               indexed_chunks: 145,
               storage_bytes: 128450
@@ -367,7 +367,7 @@ export function RSSHPackageViewerModal({
                     <span className="text-[11px] font-mono text-[#30d158]">Ready for RAG Querying</span>
                   </div>
                   <p className="text-[11px] text-[#86868b] leading-relaxed">
-                    Student queries are converted into 1536-dimensional embeddings locally and matched via Cosine KNN search against pre-computed LanceDB vectors inside the <span className="font-mono text-white">.rssh</span> package.
+                    Student queries are converted into {inspection.vectors.dimensions}-dimensional embeddings locally and matched via Cosine KNN search against pre-computed LanceDB vectors inside the <span className="font-mono text-white">.rssh</span> package.
                   </p>
                 </div>
               </div>
@@ -427,9 +427,10 @@ export function RSSHPackageViewerModal({
               Close Inspector
             </button>
             <a
-              href={`${API_BASE_URL}/packages/export/${slug}`}
+              href={`${API_BASE_URL}/packages/download/${slug}`}
               target="_blank"
               rel="noreferrer"
+              download={`${slug}.rssh`}
               className="px-5 py-2 rounded-xl btn-apple-primary text-xs font-medium cursor-pointer flex items-center gap-1.5"
             >
               <Download className="h-3.5 w-3.5" />
