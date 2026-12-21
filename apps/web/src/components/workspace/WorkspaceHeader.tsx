@@ -84,11 +84,11 @@ export function WorkspaceHeader({
   };
 
   return (
-    <header className="h-16 border-b border-white/[0.08] px-6 sm:px-8 flex items-center justify-between bg-black/80 backdrop-blur-xl z-30">
-      <div className="flex items-center gap-3 text-sm">
-        <div className="flex items-center gap-2">
-          <span className="h-2 w-2 rounded-full bg-[#30d158] animate-pulse" />
-          <span className="text-white font-semibold">{getRoleTitle()}</span>
+    <header className="relative flex-shrink-0 h-16 border-b border-white/[0.08] px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3 bg-black/80 backdrop-blur-xl z-40">
+      <div className="flex items-center gap-2 sm:gap-3 text-sm min-w-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="h-2 w-2 rounded-full bg-[#30d158] animate-pulse flex-shrink-0" />
+          <span className="text-white font-semibold truncate">{getRoleTitle()}</span>
         </div>
 
         <span className="text-[#86868b]">/</span>
@@ -132,7 +132,7 @@ export function WorkspaceHeader({
                   </button>
 
                   {isUnitDropdownOpen && (
-                    <div className="absolute left-0 mt-2 w-96 rounded-2xl bg-[#121214]/95 backdrop-blur-2xl p-2 border border-white/[0.12] shadow-2xl shadow-black/80 z-50 flex flex-col gap-1 ring-1 ring-white/5 animate-in fade-in zoom-in-95 duration-150 max-h-96 overflow-y-auto">
+                    <div className="absolute left-0 mt-2 w-[min(24rem,calc(100vw-2rem))] rounded-2xl bg-[#121214]/95 backdrop-blur-2xl p-2 border border-white/[0.12] shadow-2xl shadow-black/80 z-50 flex flex-col gap-1 ring-1 ring-white/5 animate-in fade-in zoom-in-95 duration-150 max-h-96 overflow-y-auto">
                       <div className="px-3 py-2 text-[10px] font-semibold text-[#86868b] uppercase tracking-wider border-b border-white/[0.08] flex items-center justify-between">
                         <span>Syllabus Units ({unitsList.length})</span>
                         <span className="text-[#0071e3] font-mono">Live Grounding</span>
@@ -177,7 +177,7 @@ export function WorkspaceHeader({
       </div>
 
       {/* Top Right Workspace Menu */}
-      <div className="relative" ref={actionsMenuRef}>
+      <div className="relative flex-shrink-0" ref={actionsMenuRef}>
         <button
           onClick={() => setIsActionsMenuOpen(!isActionsMenuOpen)}
           className="px-3.5 py-1.5 rounded-xl bg-[#161618]/90 hover:bg-[#202023] border border-white/[0.12] hover:border-white/20 text-xs text-white font-medium flex items-center gap-2 transition-all cursor-pointer shadow-lg shadow-black/40"
@@ -192,7 +192,7 @@ export function WorkspaceHeader({
         </button>
 
         {isActionsMenuOpen && (
-          <div className="absolute right-0 mt-2 w-80 rounded-2xl bg-[#121214]/95 backdrop-blur-2xl p-2 border border-white/[0.12] shadow-2xl shadow-black/80 z-50 flex flex-col gap-1 ring-1 ring-white/5 animate-in fade-in zoom-in-95 duration-150">
+          <div className="absolute right-0 mt-2 w-[min(20rem,calc(100vw-2rem))] rounded-2xl bg-[#121214]/95 backdrop-blur-2xl p-2 border border-white/[0.12] shadow-2xl shadow-black/80 z-50 flex flex-col gap-1 ring-1 ring-white/5 animate-in fade-in zoom-in-95 duration-150">
             {/* PORTAL SECTION */}
             <div className="px-3 py-2 text-[10px] font-semibold text-[#86868b] uppercase tracking-wider border-b border-white/[0.08] flex items-center justify-between">
               <span>Portals</span>

@@ -97,7 +97,7 @@ export function RoleSelectionScreen({
         </div>
 
         {/* Center Header Title & Description */}
-        <div className="text-center px-1">
+        <div className="text-center px-1 sm:px-28 md:px-32">
           <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-white tracking-tight">
             Choose Your Axiom Workspace
           </h1>

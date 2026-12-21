@@ -127,7 +127,7 @@ export function StudentDirectory() {
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="apple-card p-4 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-3 border border-white/[0.08] relative z-30">
+      <div className="apple-card p-4 rounded-2xl flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border border-white/[0.08] relative z-10">
         <div className="relative w-full sm:w-80">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#86868b]" />
           <input
@@ -145,6 +145,7 @@ export function StudentDirectory() {
           <AppleSelect
             value={selectedClassFilter}
             onChange={(val) => setSelectedClassFilter(val)}
+            align="right"
             options={[
               { value: "all", label: `All Classes (${students.length})` },
               ...classes.map((cls) => ({ value: cls.id, label: cls.name })),

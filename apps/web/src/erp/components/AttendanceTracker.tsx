@@ -143,7 +143,7 @@ export function AttendanceTracker() {
       )}
 
       {/* Selectors Bar */}
-      <div className="apple-card p-4 rounded-2xl grid grid-cols-1 sm:grid-cols-3 gap-4 border border-white/[0.08] relative z-30">
+      <div className="apple-card p-4 rounded-2xl grid grid-cols-1 sm:grid-cols-3 gap-4 border border-white/[0.08] relative z-10">
         <div>
           <label className="text-xs font-semibold text-[#86868b] mb-1.5 block">
             Academic Class

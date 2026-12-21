@@ -17,7 +17,7 @@ interface AdminWorkspaceProps {
 
 export function AdminWorkspace({ adminTab, setAdminTab }: AdminWorkspaceProps) {
   return (
-    <div className="flex-1 w-full overflow-y-auto p-4 sm:p-8">
+    <div className="w-full">
       {adminTab === "dashboard" && <AdminDashboard onNavigateTab={setAdminTab} />}
       {adminTab === "academic" && <AcademicManager />}
       {adminTab === "students" && <StudentDirectory />}

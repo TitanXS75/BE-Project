@@ -109,7 +109,7 @@ export function WorkspaceSidebar({
       <button
         onClick={() => setIsCollapsed(!isCollapsed)}
         title={isCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
-        className="absolute top-1/2 -translate-y-1/2 -right-3.5 z-30 h-7 w-7 rounded-full bg-[#1c1c1e] hover:bg-[#2c2c2e] text-[#86868b] hover:text-white border border-white/20 flex items-center justify-center cursor-pointer shadow-xl transition-all hover:scale-105"
+        className="absolute top-1/2 -translate-y-1/2 -right-3.5 z-20 h-7 w-7 rounded-full bg-[#1c1c1e] hover:bg-[#2c2c2e] text-[#86868b] hover:text-white border border-white/20 flex items-center justify-center cursor-pointer shadow-xl transition-all hover:scale-105"
       >
         {isCollapsed ? (
           <ChevronRight className="h-3.5 w-3.5" />

@@ -356,11 +356,11 @@ export function TeacherWorkspace({
 
           {/* ─── FILE UPLOAD DROPZONE ─── */}
           <div className="p-6 rounded-3xl bg-[#161618] border border-white/10 flex flex-col gap-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="text-xs font-semibold text-white uppercase tracking-wider">
                 Document Upload
               </span>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <AppleSelect
                   value={selectedDocType}
                   onChange={(val) => setSelectedDocType(val)}

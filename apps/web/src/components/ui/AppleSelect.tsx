@@ -20,6 +20,7 @@ interface AppleSelectProps {
   dropdownClassName?: string;
   disabled?: boolean;
   size?: "sm" | "md";
+  align?: "left" | "right";
 }
 
 export function AppleSelect({
@@ -31,6 +32,7 @@ export function AppleSelect({
   dropdownClassName = "",
   disabled = false,
   size = "md",
+  align = "left",
 }: AppleSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -72,7 +74,7 @@ export function AppleSelect({
   return (
     <div
       className={`relative inline-block text-left ${className} ${
-        isOpen ? "z-[60]" : "z-10"
+        isOpen ? "z-30" : "z-0"
       }`}
       ref={containerRef}
     >
@@ -99,7 +101,9 @@ export function AppleSelect({
       {/* Floating Custom Dropdown Panel */}
       {isOpen && (
         <div
-          className={`absolute left-0 right-0 sm:right-auto sm:min-w-full min-w-[200px] mt-1.5 z-[100] rounded-2xl bg-[#121214]/95 backdrop-blur-2xl p-1.5 border border-white/[0.12] shadow-2xl shadow-black/95 max-h-64 overflow-y-auto ring-1 ring-white/5 animate-in fade-in zoom-in-95 duration-150 flex flex-col gap-0.5 ${dropdownClassName}`}
+          className={`absolute ${
+            align === "right" ? "right-0 left-auto" : "left-0 right-0 sm:right-auto"
+          } sm:min-w-full min-w-[200px] max-w-[calc(100vw-2rem)] mt-1.5 z-40 rounded-2xl bg-[#121214]/95 backdrop-blur-2xl p-1.5 border border-white/[0.12] shadow-2xl shadow-black/95 max-h-64 overflow-y-auto ring-1 ring-white/5 animate-in fade-in zoom-in-95 duration-150 flex flex-col gap-0.5 ${dropdownClassName}`}
         >
           {normalizedOptions.length === 0 ? (
             <div className="px-3 py-2 text-xs text-[#86868b] text-center">

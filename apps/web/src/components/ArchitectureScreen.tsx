@@ -66,22 +66,22 @@ export function ArchitectureScreen({ onBack, onStart }: ArchitectureScreenProps)
       <div className="pointer-events-none absolute top-1/2 left-10 w-[500px] h-[350px] bg-[#8b5cf6]/08 blur-[150px] rounded-full" />
 
       {/* Top Header - Expanded Full Width */}
-      <header className="w-full max-w-[1440px] mx-auto flex items-center justify-between z-10 pb-6 border-b border-white/[0.08]">
+      <header className="w-full max-w-[1440px] mx-auto flex items-center justify-between gap-2 z-10 pb-6 border-b border-white/[0.08]">
         <button
           onClick={onBack}
-          className="px-4 py-2 rounded-full bg-white/[0.06] border border-white/10 hover:bg-white/12 text-xs sm:text-sm font-semibold text-[#86868b] hover:text-white transition-all cursor-pointer shadow-sm hover:scale-[1.02] active:scale-[0.98]"
+          className="px-3.5 sm:px-4 py-2 rounded-full bg-white/[0.06] border border-white/10 hover:bg-white/12 text-xs sm:text-sm font-semibold text-[#86868b] hover:text-white transition-all cursor-pointer shadow-sm hover:scale-[1.02] active:scale-[0.98] shrink-0"
         >
           Back to Home
         </button>
 
-        <div className="flex items-center gap-2.5">
-          <AxiomLogo className="h-7 w-7" />
-          <span className="text-base font-extrabold tracking-tight text-white">AXIOM ARCHITECTURE</span>
+        <div className="hidden sm:flex items-center gap-2.5 min-w-0">
+          <AxiomLogo className="h-7 w-7 flex-shrink-0" />
+          <span className="text-base font-extrabold tracking-tight text-white truncate">AXIOM ARCHITECTURE</span>
         </div>
 
         <button
           onClick={onStart}
-          className="px-5 py-2 sm:px-6 sm:py-2.5 rounded-full bg-white text-black text-xs sm:text-sm font-bold shadow-lg hover:bg-neutral-200 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
+          className="px-4 sm:px-6 py-2 sm:py-2.5 rounded-full bg-white text-black text-xs sm:text-sm font-bold shadow-lg hover:bg-neutral-200 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer shrink-0"
         >
           Launch Setup
         </button>

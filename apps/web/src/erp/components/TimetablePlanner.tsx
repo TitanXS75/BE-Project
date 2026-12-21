@@ -105,7 +105,7 @@ export function TimetablePlanner() {
       </div>
 
       {/* Selectors Bar */}
-      <div className="apple-card p-4 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4 border border-white/[0.08] relative z-30">
+      <div className="apple-card p-4 rounded-2xl flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-end justify-between gap-4 border border-white/[0.08] relative z-10">
         <div className="flex items-center gap-3 w-full sm:w-auto">
           <div>
             <label className="text-[11px] font-semibold text-[#86868b] mb-1.5 block">
