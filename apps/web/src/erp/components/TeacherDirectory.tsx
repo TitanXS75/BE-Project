@@ -45,7 +45,7 @@ export function TeacherDirectory() {
       first_name: firstName.trim(),
       last_name: lastName.trim(),
       email: email.trim() || `${firstName.toLowerCase()}.${lastName.toLowerCase()}@axiom.edu`,
-      phone: phone.trim() || "+91 98765 43210",
+      phone: phone.trim(),
       designation,
       department,
       gender,

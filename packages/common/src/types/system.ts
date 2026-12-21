@@ -15,6 +15,19 @@ export interface CloudAiConfig {
   providerName: string;
 }
 
+export interface OllamaDiagnostics {
+  installed: boolean;
+  running: boolean;
+  connected: boolean;
+  status: "running" | "installed_not_running" | "not_installed";
+  version: string | null;
+  installed_models: string[];
+  models_count?: number;
+  executable_path?: string | null;
+  url: string;
+  message?: string;
+}
+
 export interface SystemDiagnostics {
   python: {
     installed: boolean;
@@ -29,12 +42,7 @@ export interface SystemDiagnostics {
     ram_available_gb: number;
     gpu: string;
   };
-  ollama: {
-    connected: boolean;
-    url: string;
-    version: string | null;
-    installed_models: string[];
-  };
+  ollama: OllamaDiagnostics;
   storage: {
     app_data_path: string;
     subjects_count: number;

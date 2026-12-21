@@ -5,13 +5,16 @@ import path from "path";
 
 // https://vite.dev/config/
 export default defineConfig({
+  base: "./",
   plugins: [
     react(),
     tailwindcss()
   ],
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "./src")
+      "@": path.resolve(__dirname, "./src"),
+      "@axiom/common": path.resolve(__dirname, "../../packages/common/src/index.ts"),
+      "@axiom/ui": path.resolve(__dirname, "../../packages/ui/src/index.ts")
     }
   },
   define: {

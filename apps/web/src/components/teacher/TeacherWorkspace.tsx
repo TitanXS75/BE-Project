@@ -210,24 +210,12 @@ export function TeacherWorkspace({
         const data = await res.json();
         setDocAnalysisResult(data);
       } else {
-        throw new Error("Analysis failed");
+        const errBody = await res.json().catch(() => ({}));
+        throw new Error(errBody.detail || "Analysis failed");
       }
-    } catch {
-      setDocAnalysisResult({
-        summary: "Extracted comprehensive foundations on SVM margin maximization, K-Means inertia metrics, and L1/L2 regularization dynamics.",
-        key_topics: [
-          "SVM Hyperplane & Maximal Margin Optimization",
-          "K-Means Clustering & Within-Cluster Sum of Squares (WCSS)",
-          "L1 vs L2 Regularization & Feature Sparsity Induction"
-        ],
-        suggested_units: ["Unit 3: Supervised & Unsupervised Learning"],
-        learning_outcomes: [
-          "Formulate Lagrangian dual form for linear SVM classifiers.",
-          "Demonstrate convergence properties of iterative K-Means clustering.",
-          "Compare geometric constraint boundaries for Lasso and Ridge penalties."
-        ],
-        estimated_chunks: 3
-      });
+    } catch (err: any) {
+      setDocAnalysisResult(null);
+      setExamError(err?.message || "Failed to analyze document. Ensure the backend and an AI model (Ollama or Cloud key) are running.");
     } finally {
       setAnalyzingDoc(false);
     }

@@ -1,20 +1,23 @@
+import type {
+  OllamaDiagnostics,
+  SystemDiagnostics,
+  ModelRecommendation,
+  CloudProvider,
+  CloudAiConfig
+} from "@axiom/common";
+
+export type {
+  OllamaDiagnostics,
+  SystemDiagnostics,
+  ModelRecommendation,
+  CloudProvider,
+  CloudAiConfig
+};
+
 export const API_BASE_URL =
   (typeof process !== "undefined" && process.env?.NEXT_PUBLIC_API_URL) ||
   (import.meta as any).env?.VITE_API_URL ||
   "http://127.0.0.1:8000/api/v1";
-
-export interface OllamaDiagnostics {
-  installed: boolean;
-  running: boolean;
-  connected: boolean;
-  status: "running" | "installed_not_running" | "not_installed";
-  version: string | null;
-  installed_models: string[];
-  models_count?: number;
-  executable_path?: string | null;
-  url: string;
-  message?: string;
-}
 
 export interface SystemStatus {
   api_status: string;
@@ -48,55 +51,6 @@ export interface OllamaModel {
     parameter_size: string;
     quantization_level: string;
   };
-}
-
-export interface SystemDiagnostics {
-  python: {
-    installed: boolean;
-    version: string;
-    executable: string;
-    status: string;
-  };
-  hardware: {
-    os: string;
-    cpu_cores: number;
-    ram_total_gb: number;
-    ram_available_gb: number;
-    gpu: string;
-  };
-  ollama: OllamaDiagnostics;
-  storage: {
-    app_data_path: string;
-    subjects_count: number;
-  };
-}
-
-export interface ModelRecommendation {
-  recommended_model: string;
-  display_name: string;
-  reason: string;
-  speed_rating: string;
-  ram_detected_gb: number;
-  cpu_cores_detected: number;
-  gemini_api_key_valid: boolean;
-  gemini_consultation_used: boolean;
-  alternatives: Array<{
-    model: string;
-    name: string;
-    ram_req: string;
-    best_for: string;
-  }>;
-}
-
-export type CloudProvider = "gemini" | "openai" | "anthropic" | "groq" | "deepseek" | "openrouter";
-
-export interface CloudAiConfig {
-  mode: "cloud" | "local" | "hybrid";
-  provider: CloudProvider;
-  apiKey: string;
-  model: string;
-  isValid: boolean;
-  providerName: string;
 }
 
 export interface ValidateCloudKeyResponse {
@@ -371,6 +325,9 @@ export async function generateAdaptiveQuiz(payload: {
   unit_id?: string;
   questions_count?: number;
   difficulty?: string;
+  cloud_api_key?: string;
+  cloud_provider?: string;
+  cloud_model?: string;
 }): Promise<any> {
   const res = await fetch(`${API_BASE_URL}/student/quizzes/generate`, {
     method: "POST",
@@ -396,20 +353,6 @@ export async function gradeQuizAttempt(payload: {
   return res.json();
 }
 
-export async function generateFlashcardDeck(payload: {
-  subject_id: string;
-  unit_id?: string;
-  count?: number;
-}): Promise<any> {
-  const res = await fetch(`${API_BASE_URL}/student/flashcards/generate`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload)
-  });
-  if (!res.ok) throw new Error("Failed to generate flashcards");
-  return res.json();
-}
-
 export async function fetchActiveSubjects(): Promise<{ subjects: SubjectPackage[] }> {
   const res = await fetch(`${API_BASE_URL}/packages/active`);
   if (!res.ok) throw new Error("Failed to fetch active subjects");
@@ -423,6 +366,7 @@ export async function fetchPYQTrends(subjectId: string): Promise<any> {
 }
 
 export async function generateStudyPlan(payload: {
+  subject_id?: string;
   days_remaining?: number;
   daily_hours?: number;
 }): Promise<any> {

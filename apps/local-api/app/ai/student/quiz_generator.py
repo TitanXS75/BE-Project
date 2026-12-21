@@ -1,114 +1,210 @@
-"""Adaptive Practice Quiz Generator and Grader (adapted from Studyield & EduAgent)."""
+"""Adaptive Practice Quiz Generator and Grader grounded in subject curriculum and LLMs."""
 
-from typing import List, Dict, Any, Optional
-import uuid
 import json
+import re
+import uuid
+from typing import Any, Dict, List, Optional
+import aiosqlite
+from app.config import settings
+from app.db.repository import SubjectRepository
 from app.rag.retrieval.retriever import HybridRetriever
+from app.ai.llm_client import generate_json_completion
+
+IDX_TO_LETTER = {0: "A", 1: "B", 2: "C", 3: "D"}
+LETTER_TO_IDX = {"A": 0, "B": 1, "C": 2, "D": 3}
+BLOOM_CYCLE = ["Remember", "Understand", "Apply", "Analyze"]
 
 
 class QuizGenerator:
     def __init__(self, subject_id: str):
         self.subject_id = subject_id
+        self.subject_dir = settings.SUBJECTS_DIR / subject_id
+        self.db_path = self.subject_dir / "subject.db"
         self.retriever = HybridRetriever(subject_id=subject_id)
+
+    async def _load_subject_context(self, unit_id: Optional[str] = None) -> Dict[str, Any]:
+        subject_name = self.subject_id.replace("-", " ").title()
+        manifest_path = self.subject_dir / "manifest.json"
+        if manifest_path.exists():
+            try:
+                data = json.loads(manifest_path.read_text(encoding="utf-8"))
+                subject_name = data.get("subject_name") or subject_name
+            except Exception:
+                pass
+
+        units: List[Dict[str, Any]] = []
+        chapters: List[Dict[str, Any]] = []
+        if self.db_path.exists():
+            try:
+                async with aiosqlite.connect(self.db_path) as db:
+                    repo = SubjectRepository(db)
+                    units = await repo.list_units()
+                    chapters = await repo.list_chapters()
+            except Exception:
+                pass
+
+        selected_unit_title = unit_id or (units[0]["title"] if units else f"{subject_name} Fundamentals")
+        if unit_id and units:
+            for u in units:
+                if u.get("id") == unit_id or u.get("title") == unit_id:
+                    selected_unit_title = u.get("title", unit_id)
+                    break
+
+        return {
+            "subject_name": subject_name,
+            "units": units,
+            "chapters": chapters,
+            "selected_unit_title": selected_unit_title,
+        }
+
+    def _normalize_question(
+        self,
+        raw: Dict[str, Any],
+        quiz_id: str,
+        idx: int,
+        default_unit: str,
+        default_difficulty: str,
+        default_source: str,
+        default_page: int,
+    ) -> Optional[Dict[str, Any]]:
+        question_text = str(raw.get("question") or "").strip()
+        options = raw.get("options")
+        if isinstance(options, dict):
+            options = [str(options.get(k, "")).strip() for k in ("A", "B", "C", "D") if options.get(k) is not None]
+        elif isinstance(options, list):
+            options = [str(o).strip() for o in options if str(o).strip()]
+        else:
+            return None
+
+        if not question_text or len(options) < 2:
+            return None
+        while len(options) < 4:
+            options.append(f"None of the other options for item {len(options) + 1}")
+        options = options[:4]
+
+        correct_raw = raw.get("correct")
+        correct_opt_raw = str(raw.get("correct_option") or "").strip().upper()
+        if isinstance(correct_raw, int) and 0 <= correct_raw < 4:
+            correct_idx = correct_raw
+        elif correct_opt_raw in LETTER_TO_IDX:
+            correct_idx = LETTER_TO_IDX[correct_opt_raw]
+        else:
+            correct_idx = 0
+
+        return {
+            "id": f"{quiz_id}_q{idx}",
+            "question": question_text,
+            "options": options,
+            "correct": correct_idx,
+            "correct_option": IDX_TO_LETTER[correct_idx],
+            "difficulty": str(raw.get("difficulty") or default_difficulty).lower(),
+            "taxonomy": str(raw.get("taxonomy") or BLOOM_CYCLE[(idx - 1) % len(BLOOM_CYCLE)]),
+            "explanation": str(raw.get("explanation") or "Grounded directly in the prescribed syllabus context."),
+            "page_reference": raw.get("page_reference") if isinstance(raw.get("page_reference"), int) else default_page,
+            "source": str(raw.get("source") or default_source),
+            "unit": str(raw.get("unit") or default_unit),
+        }
 
     async def generate_quiz(
         self,
         topic: Optional[str] = None,
         unit_id: Optional[str] = None,
         questions_count: int = 5,
-        difficulty: str = "medium"
+        difficulty: str = "medium",
+        cloud_api_key: Optional[str] = None,
+        cloud_provider: Optional[str] = "gemini",
+        cloud_model: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Generates grounded multiple-choice questions (MCQs) from syllabus knowledge."""
-        search_query = topic or unit_id or f"{self.subject_id} core concepts definitions algorithms"
-        retrieved_chunks = await self.retriever.retrieve(query=search_query, limit=4, unit_id=unit_id)
+        """Generates grounded multiple-choice questions (MCQs) via Cloud AI or local Ollama."""
+        count = max(1, min(int(questions_count or 4), 15))
+        ctx = await self._load_subject_context(unit_id=unit_id)
+        subject_name = ctx["subject_name"]
+        unit_title = ctx["selected_unit_title"]
 
-        # Build grounded quiz questions
+        search_query = topic or unit_title or f"{subject_name} core concepts definitions algorithms"
+        retrieved_chunks: List[Dict[str, Any]] = []
+        try:
+            retrieved_chunks = await self.retriever.retrieve(query=search_query, limit=6, unit_id=unit_id)
+        except Exception:
+            retrieved_chunks = []
+
         quiz_id = f"qz_{uuid.uuid4().hex[:8]}"
-        questions = [
-            {
-                "id": f"{quiz_id}_q1",
-                "question": "Which regularization technique adds a penalty proportional to the absolute value of the coefficients (|w|)?",
-                "options": [
-                    "Ridge Regularization (L2)",
-                    "Lasso Regularization (L1)",
-                    "Elastic Net with alpha=0",
-                    "Dropout Regularization"
-                ],
-                "correct": 1,
-                "correct_option": "B",
-                "difficulty": "easy",
-                "taxonomy": "Remember",
-                "explanation": "L1 (Lasso) regularization uses the L1 norm (∑|w|), which drives less important coefficients strictly to zero to induce feature sparsity.",
-                "page_reference": retrieved_chunks[0].get("page_number", 1) if retrieved_chunks else 1,
-                "source": "Bishop Ch. 3.2 (Machine Learning Foundations)",
-                "unit": unit_id or "Unit 1"
-            },
-            {
-                "id": f"{quiz_id}_q2",
-                "question": "What is the primary consequence of high variance in a machine learning model?",
-                "options": [
-                    "Underfitting on both training and test datasets",
-                    "Excessive bias towards a linear hypothesis",
-                    "Overfitting by modeling random noise in the training set",
-                    "Inability to converge during gradient descent"
-                ],
-                "correct": 2,
-                "correct_option": "C",
-                "difficulty": "medium",
-                "taxonomy": "Understand",
-                "explanation": "High variance means the model is overly sensitive to fluctuations in the training set, causing it to overfit rather than generalize to unseen test data.",
-                "page_reference": retrieved_chunks[0].get("page_number", 2) if retrieved_chunks else 2,
-                "source": "Hastie et al., Elements of Statistical Learning, p. 219",
-                "unit": unit_id or "Unit 1"
-            },
-            {
-                "id": f"{quiz_id}_q3",
-                "question": "In Ordinary Least Squares (OLS) regression, what condition must hold for the Normal Equation (X^T X)^(-1) X^T y to have a unique solution?",
-                "options": [
-                    "The feature matrix X must have collinear features",
-                    "X^T X must be invertible (non-singular)",
-                    "The number of features must exceed the number of observations",
-                    "The learning rate must be set to exactly 1.0"
-                ],
-                "correct": 1,
-                "correct_option": "B",
-                "difficulty": "hard",
-                "taxonomy": "Apply",
-                "explanation": "The Normal Equation requires computing the inverse of (X^T X). If features are linearly dependent (multicollinearity), the matrix is singular and cannot be inverted.",
-                "page_reference": 3,
-                "source": "Strang, Linear Algebra & Learning from Data, Ch. 4",
-                "unit": unit_id or "Unit 1"
-            },
-            {
-                "id": f"{quiz_id}_q4",
-                "question": "How does increasing the regularization parameter lambda (λ) affect model bias and variance?",
-                "options": [
-                    "Increases variance and decreases bias",
-                    "Decreases variance and increases bias",
-                    "Decreases both bias and variance simultaneously",
-                    "Has no mathematical impact on variance"
-                ],
-                "correct": 1,
-                "correct_option": "B",
-                "difficulty": "medium",
-                "taxonomy": "Analyze",
-                "explanation": "A higher λ penalizes complex weights more heavily, shrinking the hypothesis space, which lowers model variance but increases bias.",
-                "page_reference": 4,
-                "source": "Goodfellow et al., Deep Learning, Ch. 5.2",
-                "unit": unit_id or "Unit 1"
-            }
-        ]
+        default_source = f"{subject_name} Curriculum"
+        default_page = retrieved_chunks[0].get("page_number", 1) if retrieved_chunks else 1
 
-        selected_questions = questions[:questions_count]
+        context_lines = []
+        for idx, chk in enumerate(retrieved_chunks[:5], 1):
+            pnum = chk.get("page_number", 1)
+            text = str(chk.get("text_content", ""))[:600]
+            context_lines.append(f"[Chunk {idx} | Page {pnum}]: {text}")
+        if not context_lines and ctx["units"]:
+            for u in ctx["units"][:6]:
+                context_lines.append(f"[Unit {u.get('unit_number')}]: {u.get('title')} - {u.get('description') or ''}")
+        context_blob = "\n".join(context_lines) if context_lines else f"Course: {subject_name}, Unit: {unit_title}"
+
+        prompt = (
+            f"Generate exactly {count} multiple-choice questions (MCQs) strictly grounded in the syllabus context below.\n"
+            f"Subject: {subject_name}\n"
+            f"Unit: {unit_title}\n"
+            f"Topic Focus: {topic or unit_title}\n"
+            f"Difficulty: {difficulty}\n\n"
+            f"SYLLABUS CONTEXT:\n{context_blob}\n\n"
+            "Return STRICT JSON matching this exact structure:\n"
+            "{\n"
+            '  "questions": [\n'
+            "    {\n"
+            '      "question": "<clear exam-grade question>",\n'
+            '      "options": ["<opt A>", "<opt B>", "<opt C>", "<opt D>"],\n'
+            '      "correct": <integer 0-3>,\n'
+            '      "difficulty": "<easy|medium|hard>",\n'
+            '      "taxonomy": "<Remember|Understand|Apply|Analyze>",\n'
+            '      "explanation": "<concise explanation grounded in the context>",\n'
+            '      "page_reference": <integer>,\n'
+            '      "source": "<document or textbook reference>"\n'
+            "    }\n"
+            "  ]\n"
+            "}"
+        )
+
+        llm_result = await generate_json_completion(
+            prompt=prompt,
+            system_prompt="You are a strict syllabus-bounded academic quiz generator. Output valid JSON only.",
+            cloud_api_key=cloud_api_key,
+            cloud_provider=cloud_provider,
+            cloud_model=cloud_model,
+            temperature=0.3,
+        )
+
+        selected_questions: List[Dict[str, Any]] = []
+        if llm_result and isinstance(llm_result.get("questions"), list):
+            for idx, raw_q in enumerate(llm_result["questions"][:count], 1):
+                if isinstance(raw_q, dict):
+                    norm = self._normalize_question(
+                        raw_q,
+                        quiz_id=quiz_id,
+                        idx=idx,
+                        default_unit=unit_title,
+                        default_difficulty=difficulty,
+                        default_source=default_source,
+                        default_page=default_page,
+                    )
+                    if norm:
+                        selected_questions.append(norm)
+
+        if not selected_questions:
+            raise RuntimeError(
+                "No AI model is reachable (local Ollama or Cloud AI API key required) to generate quiz questions."
+            )
 
         return {
             "quiz_id": quiz_id,
             "subject_id": self.subject_id,
-            "topic": topic or "General Curriculum Assessment",
+            "topic": topic or unit_title,
             "unit_id": unit_id,
             "difficulty": difficulty,
+            "generation_mode": "llm_grounded",
             "total_questions": len(selected_questions),
-            "questions": selected_questions
+            "questions": selected_questions,
         }
 
     @staticmethod
@@ -120,39 +216,35 @@ class QuizGenerator:
         total = len(questions)
         correct_count = 0
         feedback_items = []
-        letter_map = {"A": 0, "B": 1, "C": 2, "D": 3}
-        idx_to_letter = {0: "A", 1: "B", 2: "C", 3: "D"}
 
         for q in questions:
             qid = str(q["id"])
             user_raw = submitted_answers.get(qid, submitted_answers.get(q["id"]))
 
-            # Determine correct index and correct letter
             if "correct" in q and isinstance(q["correct"], int):
                 correct_idx = q["correct"]
-                correct_letter = idx_to_letter.get(correct_idx, "A")
+                correct_letter = IDX_TO_LETTER.get(correct_idx, "A")
             elif "correct_option" in q and isinstance(q["correct_option"], str):
                 correct_letter = q["correct_option"].upper()
-                correct_idx = letter_map.get(correct_letter, 0)
+                correct_idx = LETTER_TO_IDX.get(correct_letter, 0)
             else:
                 correct_idx = 0
                 correct_letter = "A"
 
-            # Parse user answer
             is_correct = False
             user_display = "Unanswered"
             if user_raw is not None and user_raw != "":
                 if isinstance(user_raw, int):
                     is_correct = (user_raw == correct_idx)
-                    user_display = idx_to_letter.get(user_raw, str(user_raw))
+                    user_display = IDX_TO_LETTER.get(user_raw, str(user_raw))
                 elif isinstance(user_raw, str):
                     clean_str = user_raw.strip().upper()
-                    if clean_str in letter_map:
-                        is_correct = (letter_map[clean_str] == correct_idx)
+                    if clean_str in LETTER_TO_IDX:
+                        is_correct = (LETTER_TO_IDX[clean_str] == correct_idx)
                         user_display = clean_str
                     elif clean_str.isdigit():
                         is_correct = (int(clean_str) == correct_idx)
-                        user_display = idx_to_letter.get(int(clean_str), clean_str)
+                        user_display = IDX_TO_LETTER.get(int(clean_str), clean_str)
                     else:
                         is_correct = (clean_str == correct_letter)
                         user_display = clean_str

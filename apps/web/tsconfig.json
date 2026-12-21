@@ -13,7 +13,11 @@
     "allowJs": true,
     "esModuleInterop": true,
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@axiom/common": ["../../packages/common/src/index.ts"],
+      "@axiom/common/*": ["../../packages/common/src/*"],
+      "@axiom/ui": ["../../packages/ui/src/index.ts"],
+      "@axiom/ui/*": ["../../packages/ui/src/*"]
     }
   },
   "include": [

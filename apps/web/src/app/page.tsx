@@ -76,16 +76,11 @@ export default function Home() {
   });
   const [showAIModelModal, setShowAIModelModal] = useState(false);
 
-  const [subjectsList, setSubjectsList] = useState([
-    { name: "Machine Learning", code: "CS-401", units: 4, docs: 12, chunks: 145, rssh: "ML-2026.rssh" },
-    { name: "Cloud Computing & DevOps", code: "CS-402", units: 5, docs: 9, chunks: 112, rssh: "Cloud-2026.rssh" },
-    { name: "Distributed Systems", code: "CS-403", units: 4, docs: 14, chunks: 168, rssh: "DistSys-2026.rssh" },
-    { name: "Algorithms & Complexity", code: "CS-301", units: 6, docs: 18, chunks: 210, rssh: "Algo-2026.rssh" },
-  ]);
+  const [subjectsList, setSubjectsList] = useState<Array<{ name: string; code: string; units: number; docs: number; chunks: number; rssh: string }>>([]);
 
-  // Active Subject & Unit Selection (starts clean)
-  const [activeSubject, setActiveSubject] = useState("Machine Learning");
-  const [activeUnit, setActiveUnit] = useState("Unit 1: Foundations & Mathematics");
+  // Active Subject & Unit Selection (starts empty until real subjects are loaded)
+  const [activeSubject, setActiveSubject] = useState("");
+  const [activeUnit, setActiveUnit] = useState("");
   const [isUnitDropdownOpen, setIsUnitDropdownOpen] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [showSubjectModal, setShowSubjectModal] = useState(false);
@@ -93,14 +88,14 @@ export default function Home() {
   const [showRSSHModal, setShowRSSHModal] = useState(false);
 
   // Dynamic Curriculum Units (queried live from subject.db via /packages/{id}/curriculum)
-  const [curriculumUnits, setCurriculumUnits] = useState<UnitItem[]>([
-    { title: "Unit 1: Foundations & Mathematics", topics: "Linear Algebra, Multivariate Calculus, Probability", chunks: 32 },
-    { title: "Unit 2: Linear Models & Regression", topics: "Least Squares, Ridge, Lasso, Logistic Regression", chunks: 41 },
-    { title: "Unit 3: Supervised & Unsupervised Learning", topics: "Support Vector Machines, K-Means, Decision Trees, PCA", chunks: 48 },
-    { title: "Unit 4: Deep Neural Networks & Ensembles", topics: "Backpropagation, CNNs, Transformers, Bagging & Boosting", chunks: 24 }
-  ]);
+  const [curriculumUnits, setCurriculumUnits] = useState<UnitItem[]>([]);
 
   const loadSubjectCurriculum = async (subjectName: string) => {
+    if (!subjectName.trim()) {
+      setCurriculumUnits([]);
+      setActiveUnit("");
+      return;
+    }
     const slug = subjectName.toLowerCase().replace(/\s+/g, "-");
     try {
       const data = await fetchCurriculum(slug);
@@ -108,30 +103,25 @@ export default function Home() {
         const mappedUnits: UnitItem[] = data.units.map((u, i) => {
           const topics = u.chapters && u.chapters.length > 0
             ? u.chapters.map((c) => c.title).join(", ")
-            : u.description || "Core syllabus formulations & proofs";
+            : u.description || "";
           const title = u.title.startsWith("Unit")
             ? u.title
             : `Unit ${u.unit_number || i + 1}: ${u.title}`;
           return {
             title,
             topics,
-            chunks: u.chunks || 28
+            chunks: u.chunks || 0
           };
         });
         setCurriculumUnits(mappedUnits);
-        if (mappedUnits.length > 0) {
-          setActiveUnit(mappedUnits[0].title);
-        }
+        setActiveUnit(mappedUnits[0].title);
+      } else {
+        setCurriculumUnits([]);
+        setActiveUnit("");
       }
     } catch {
-      // Offline fallback: synthesize structured units for the selected subject
-      setCurriculumUnits([
-        { title: `Unit 1: Foundations of ${subjectName}`, topics: "Core theoretical paradigms & definitions", chunks: 25 },
-        { title: "Unit 2: Analytical Methods & Models", topics: "Mathematical proofs & optimization bounds", chunks: 30 },
-        { title: "Unit 3: Applied Systems & Implementations", topics: "Empirical algorithms & evaluation", chunks: 28 },
-        { title: "Unit 4: Advanced Architectures & Case Studies", topics: "State-of-the-art developments & research", chunks: 22 }
-      ]);
-      setActiveUnit(`Unit 1: Foundations of ${subjectName}`);
+      setCurriculumUnits([]);
+      setActiveUnit("");
     }
   };
 
@@ -225,14 +215,7 @@ export default function Home() {
     }
   }, []);
 
-  const [messages, setMessages] = useState<Array<{ role: "user" | "assistant"; text: string; sources?: string[]; confidence?: number }>>([
-    {
-      role: "assistant",
-      text: "Hello! I am your curriculum-grounded AI Tutor for **Machine Learning**.\n\nAll explanations are strictly bounded by your prescribed syllabus and mounted `.rssh` course package. What topic would you like to explore?",
-      sources: ["Course_Syllabus.pdf", "Prescribed_Textbook.pdf", "ML-2026.rssh"],
-      confidence: 99
-    }
-  ]);
+  const [messages, setMessages] = useState<Array<{ role: "user" | "assistant"; text: string; sources?: string[]; confidence?: number }>>([]);
   const [inputQuery, setInputQuery] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
@@ -259,7 +242,10 @@ export default function Home() {
         subject_id: activeSubject.toLowerCase().replace(/\s+/g, "-"),
         unit_id: activeUnit,
         difficulty: quizDifficulty,
-        questions_count: 4
+        questions_count: 4,
+        cloud_api_key: cloudConfig.apiKey,
+        cloud_provider: cloudConfig.provider,
+        cloud_model: cloudConfig.model
       });
       if (res && res.questions && res.questions.length > 0) {
         const normalized = res.questions.map((q: any, idx: number) => {
@@ -350,7 +336,7 @@ export default function Home() {
   });
   const [examGenerated, setExamGenerated] = useState(false);
   const [generatingExam, setGeneratingExam] = useState(false);
-  const [slideTopic, setSlideTopic] = useState("Introduction to Regularization & Overfitting");
+  const [slideTopic, setSlideTopic] = useState("");
   const [isExporting, setIsExporting] = useState(false);
   const [exportComplete, setExportComplete] = useState(false);
 
@@ -361,39 +347,28 @@ export default function Home() {
         const diag = await fetchSystemDiagnostics();
         setDiagnostics(diag);
       } catch {
-        setDiagnostics({
-          python: { installed: true, version: "3.13.14", executable: "python.exe", status: "ready" },
-          hardware: { os: "Windows 11 AMD64", cpu_cores: 12, ram_total_gb: 15.7, ram_available_gb: 11.2, gpu: "Integrated Graphics" },
-          ollama: {
-            installed: true,
-            running: false,
-            connected: false,
-            status: "installed_not_running",
-            url: "http://localhost:11434",
-            version: "0.5.4",
-            installed_models: ["qwen2.5-coder:7b", "llama3.2:3b"],
-            models_count: 2,
-            executable_path: "ollama.exe"
-          },
-          storage: { app_data_path: "d:/BE-Project/storage", subjects_count: 4 }
-        });
+        setDiagnostics(null);
       }
 
-      // Load active packages from backend
+      // Load active packages from backend (never substitute fake subjects)
       try {
         const pkgs = await fetchActiveSubjects();
         if (pkgs && pkgs.subjects && pkgs.subjects.length > 0) {
-          setSubjectsList(pkgs.subjects.map((s) => ({
+          const mapped = pkgs.subjects.map((s) => ({
             name: s.subject_name || s.package_id,
             code: s.package_id.toUpperCase(),
-            units: 4,
-            docs: 3,
-            chunks: 48,
-            rssh: `${s.package_id}-2026.rssh`
-          })));
+            units: s.units_count ?? 0,
+            docs: s.documents_count ?? 0,
+            chunks: 0,
+            rssh: `${s.package_id}.rssh`
+          }));
+          setSubjectsList(mapped);
+          setActiveSubject((prev) => prev || mapped[0].name);
+        } else {
+          setSubjectsList([]);
         }
       } catch {
-        // keep seeded defaults
+        setSubjectsList([]);
       }
 
       // Load saved Cloud AI config
@@ -416,6 +391,13 @@ export default function Home() {
 
   // Fetch dynamic curriculum units and PYQ trends when subject changes
   useEffect(() => {
+    if (!activeSubject.trim()) {
+      setCurriculumUnits([]);
+      setActiveUnit("");
+      setPyqTopics([]);
+      setUnitDistribution([]);
+      return;
+    }
     loadSubjectCurriculum(activeSubject);
 
     const slug = activeSubject.toLowerCase().replace(/\s+/g, "-");
@@ -431,13 +413,16 @@ export default function Home() {
           })));
         } else if (data && data.recurring_topics && data.recurring_topics.length > 0) {
           setPyqTopics(data.recurring_topics);
+        } else {
+          setPyqTopics([]);
         }
 
-        if (data && data.unit_distribution && data.unit_distribution.length > 0) {
-          setUnitDistribution(data.unit_distribution);
-        }
+        setUnitDistribution(Array.isArray(data?.unit_distribution) ? data.unit_distribution : []);
       })
-      .catch(() => {});
+      .catch(() => {
+        setPyqTopics([]);
+        setUnitDistribution([]);
+      });
   }, [activeSubject]);
 
   const handleSaveCloudConfig = (cfg: CloudAiConfig) => {
@@ -470,8 +455,8 @@ export default function Home() {
     setCurrentScreen("auth");
   };
 
-  // Handle Authentication Success -> Sets user and launches Stepper calibration
-  const handleAuthSuccess = (user: AuthUser) => {
+  // Handle Authentication Success -> Sets user and launches real Stepper calibration
+  const handleAuthSuccess = async (user: AuthUser) => {
     setAuthenticatedUser(user);
     setMode(user.role);
     setPortalView(user.role === "admin" ? "erp" : "workspace");
@@ -481,47 +466,30 @@ export default function Home() {
       setPrimaryRole("student");
     }
 
-    // Launch diagnostics scan for stepper
+    // Launch real hardware diagnostics and recommendation scan for stepper
     setIsScanning(true);
     setScanStep(1);
     setCurrentScreen("onboarding");
 
-    fetchSystemDiagnostics()
-      .then((diag) => setDiagnostics(diag))
-      .catch(() => {});
-
-    setTimeout(() => {
+    try {
+      const diag = await fetchSystemDiagnostics();
+      setDiagnostics(diag);
       setScanStep(2);
-      setTimeout(() => {
-        setScanStep(3);
-        setTimeout(() => {
-          setScanStep(4);
-          setIsScanning(false);
-          requestModelRecommendation()
-            .then((rec) => {
-              setRecommendation(rec);
-              if (rec.recommended_model) setSelectedModel(rec.recommended_model);
-            })
-            .catch(() => {
-              setRecommendation({
-                recommended_model: "qwen2.5-coder:7b",
-                display_name: "Qwen 2.5 Coder (7B • 4.7 GB)",
-                reason: "With 16.0 GB RAM and 12 CPU cores, your laptop easily hosts 7B parameter models in memory. Qwen 2.5 Coder 7B provides state-of-the-art reasoning for curriculum questions while leaving >10 GB RAM for smooth multitasking.",
-                speed_rating: "Fast (~25-35 tokens/sec)",
-                ram_detected_gb: 15.7,
-                cpu_cores_detected: 12,
-                gemini_api_key_valid: false,
-                gemini_consultation_used: false,
-                alternatives: [
-                  { model: "llama3.2:3b", name: "Llama 3.2 (3B Ultra-Fast)", ram_req: "2.2 GB", best_for: "Maximum battery life & high speed" },
-                  { model: "deepseek-r1:8b", name: "DeepSeek R1 (8B Reasoning)", ram_req: "5.5 GB", best_for: "Deep Chain-of-Thought math & proofs" },
-                  { model: "phi3:mini", name: "Microsoft Phi-3 Mini", ram_req: "2.8 GB", best_for: "Academic textbook QA" }
-                ]
-              });
-            });
-        }, 500);
-      }, 500);
-    }, 400);
+    } catch {
+      setScanStep(2);
+    }
+
+    try {
+      setScanStep(3);
+      const rec = await requestModelRecommendation();
+      setRecommendation(rec);
+      if (rec.recommended_model) setSelectedModel(rec.recommended_model);
+    } catch {
+      // Keep recommendation null when backend is unreachable rather than fabricating specs
+    } finally {
+      setScanStep(4);
+      setIsScanning(false);
+    }
   };
 
   // Handle Gemini API Key Analysis
@@ -580,14 +548,14 @@ export default function Home() {
       const reader = response.body?.getReader();
       const decoder = new TextDecoder();
       let assistantAnswer = "";
+      let streamSources: string[] = [];
 
       setMessages((prev) => [
         ...prev,
         {
           role: "assistant",
           text: "",
-          sources: ["Unit_3_Bishop_PRML.pdf", "Syllabus_2026.pdf", "Course.rssh"],
-          confidence: 98
+          sources: []
         }
       ]);
 
@@ -610,24 +578,30 @@ export default function Home() {
                   return updated;
                 });
               }
+              if (Array.isArray(data.sources)) {
+                streamSources = data.sources;
+                setMessages((prev) => {
+                  const updated = [...prev];
+                  updated[updated.length - 1].sources = streamSources;
+                  return updated;
+                });
+              }
             } catch {
-              // ignore
+              // ignore malformed SSE chunk
             }
           }
         }
       }
-    } catch {
-      setTimeout(() => {
-        setMessages((prev) => [
-          ...prev,
-          {
-            role: "assistant",
-            text: `### Grounded Syllabus Response\n\nRegarding **${userMessage}** in *${activeUnit}*:\n\n1. **Core Principle**: In accordance with the course curriculum guidelines and .rssh course package, this concept is defined by minimizing the empirical risk penalty while constraining parameter complexity.\n2. **Curriculum Alignment**: Matches **Module 3: Optimization & Generalization**.\n3. **Key Takeaway**: When training machine learning models, always evaluate validation performance alongside training metrics to prevent overfitting.\n\n*(Inference powered by ${cloudConfig.isValid ? cloudConfig.model : selectedModel} with verified vector grounding)*`,
-            sources: ["Prescribed_Textbook_Ch3.pdf", "Lecture_Slides_Unit3.pptx", "ML-2026.rssh"],
-            confidence: 96
-          }
-        ]);
-      }, 400);
+    } catch (err: any) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          text: `### Unable to Reach AI Tutor Backend\n\nThe local Axiom API server (${API_BASE_URL}) could not process **"${userMessage}"** for *${activeUnit}*.\n\n**Error**: ${err?.message || "Connection failed"}\n\nPlease verify that the FastAPI server and either local Ollama or a valid Cloud AI key are running, then try again.`,
+          sources: [],
+          confidence: 0
+        }
+      ]);
     } finally {
       setIsStreaming(false);
     }
@@ -650,24 +624,22 @@ export default function Home() {
           cloud_model: cloudConfig.model
         })
       });
+      if (!res.ok) {
+        throw new Error(`Evaluation server returned ${res.status}`);
+      }
       const data = await res.json();
       setTeachBackFeedback(data);
-    } catch {
-      setTimeout(() => {
-        setTeachBackFeedback({
-          concept: teachBackConcept,
-          comprehension_score: 94,
-          grade: "Mastery Level (A+)",
-          strengths: [
-            "Clear intuitive explanation of complexity penalization without relying on unnecessary buzzwords.",
-            "Accurate distinction between training loss and empirical generalization error."
-          ],
-          missing_nuances: [
-            "Consider mentioning the geometric difference: L1 has sharp diamond corners causing axis intercepts (sparsity), while L2 has spherical contours."
-          ],
-          suggested_analogy: "Think of L1 as packing only essentials into a small suitcase (zeros out items), while L2 shrinks every item's size equally."
-        });
-      }, 600);
+    } catch (err: any) {
+      setTeachBackFeedback({
+        concept: teachBackConcept,
+        comprehension_score: 0,
+        grade: "Evaluation Unavailable",
+        strengths: [],
+        missing_nuances: [
+          `Unable to reach the local evaluation API (${err?.message || "network error"}). Please start apps/local-api and try again.`
+        ],
+        suggested_analogy: ""
+      });
     } finally {
       setEvaluatingTeachBack(false);
     }

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Download, Monitor, CheckCircle2, Shield, HardDrive, Terminal, Info } from "lucide-react";
+import { Download, Monitor, CheckCircle2, Shield, HardDrive, Terminal, Info, AlertCircle } from "lucide-react";
 import { AxiomLogo } from "./AxiomLogo";
 
 interface DownloadScreenProps {
@@ -10,33 +10,47 @@ interface DownloadScreenProps {
   onHowItWorks?: () => void;
 }
 
-export function DownloadScreen({ onBack, onStart, onHowItWorks }: DownloadScreenProps) {
-  const [downloading, setDownloading] = useState(false);
-  const [downloadComplete, setDownloadComplete] = useState(false);
+const INSTALLER_PATH = "/Axiom-Setup-1.0.0.exe";
 
-  const handleStartDownload = () => {
-    setDownloading(true);
-    setDownloadComplete(false);
+export function DownloadScreen({ onBack, onStart }: DownloadScreenProps) {
+  const [checking, setChecking] = useState(false);
+  const [downloadReady, setDownloadReady] = useState(false);
+  const [installerError, setInstallerError] = useState<string | null>(null);
 
-    // Simulate direct installer package download trigger
-    setTimeout(() => {
-      setDownloading(false);
-      setDownloadComplete(true);
+  const handleStartDownload = async () => {
+    setChecking(true);
+    setDownloadReady(false);
+    setInstallerError(null);
 
-      // Create dummy download package trigger
+    try {
+      const res = await fetch(INSTALLER_PATH, { method: "HEAD" });
+      const contentType = res.headers.get("content-type") || "";
+      const isBinary =
+        res.ok &&
+        !contentType.includes("text/html") &&
+        !contentType.includes("text/plain");
+
+      if (!isBinary) {
+        setInstallerError(
+          "No compiled Windows installer (.exe) artifact is hosted in this build. Run 'npm run package:desktop' locally to build apps/desktop/dist/Axiom-Setup-1.0.0.exe, or launch the web workspace below."
+        );
+        return;
+      }
+
       const element = document.createElement("a");
-      const file = new Blob(
-        [
-          "Axiom AI Local Learning Platform - Executable Installer Package\nVersion: 1.0.0-beta\nArchitecture: Windows x64 (Electron Container)\nStatus: Ready for deployment."
-        ],
-        { type: "text/plain" }
-      );
-      element.href = URL.createObjectURL(file);
+      element.href = INSTALLER_PATH;
       element.download = "Axiom-Setup-1.0.0.exe";
       document.body.appendChild(element);
       element.click();
       document.body.removeChild(element);
-    }, 1200);
+      setDownloadReady(true);
+    } catch {
+      setInstallerError(
+        "Unable to locate a packaged Windows installer artifact. Run 'npm run package:desktop' locally to generate the Electron installer, or continue in the web workspace."
+      );
+    } finally {
+      setChecking(false);
+    }
   };
 
   return (
@@ -81,58 +95,65 @@ export function DownloadScreen({ onBack, onStart, onHowItWorks }: DownloadScreen
         </div>
 
         {/* Primary Download Card - Expanded Full Width */}
-        <div className="apple-card p-5 sm:p-10 rounded-3xl border border-white/10 shadow-2xl flex flex-col lg:flex-row items-center justify-between gap-6 sm:gap-8 w-full">
-          <div className="flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left gap-4 sm:gap-6">
-            <div className="h-16 w-16 sm:h-24 sm:w-24 rounded-2xl sm:rounded-3xl bg-[#1c1c1e] border border-white/10 flex items-center justify-center text-[#0071e3] shadow-inner shrink-0">
-              <Monitor className="h-8 w-8 sm:h-12 sm:w-12" />
+        <div className="apple-card p-5 sm:p-10 rounded-3xl border border-white/10 shadow-2xl flex flex-col gap-5 w-full">
+          <div className="flex flex-col lg:flex-row items-center justify-between gap-6 sm:gap-8 w-full">
+            <div className="flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left gap-4 sm:gap-6">
+              <div className="h-16 w-16 sm:h-24 sm:w-24 rounded-2xl sm:rounded-3xl bg-[#1c1c1e] border border-white/10 flex items-center justify-center text-[#0071e3] shadow-inner shrink-0">
+                <Monitor className="h-8 w-8 sm:h-12 sm:w-12" />
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
+                  <h3 className="text-xl sm:text-3xl font-bold text-white tracking-tight">
+                    Windows Installer (.exe)
+                  </h3>
+                  <span className="text-xs font-bold uppercase px-2.5 py-0.5 rounded-full bg-[#30d158]/20 text-[#30d158] border border-[#30d158]/30">
+                    v1.0.0-beta
+                  </span>
+                </div>
+                <p className="text-xs sm:text-base text-[#86868b] mt-1.5">
+                  For Windows 10 &amp; 11 (64-bit) • Standalone Electron Package
+                </p>
+                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5 sm:gap-3 mt-2.5 sm:mt-3 text-xs sm:text-sm text-[#86868b] font-mono">
+                  <span>Target: x64 NSIS Setup</span>
+                  <span>•</span>
+                  <span>Build Command: npm run package:desktop</span>
+                </div>
+              </div>
             </div>
-            <div>
-              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
-                <h3 className="text-xl sm:text-3xl font-bold text-white tracking-tight">
-                  Windows Installer (.exe)
-                </h3>
-                <span className="text-xs font-bold uppercase px-2.5 py-0.5 rounded-full bg-[#30d158]/20 text-[#30d158] border border-[#30d158]/30">
-                  v1.0.0-beta
+
+            <div className="flex flex-col items-center lg:items-end gap-2.5 w-full lg:w-auto shrink-0">
+              <button
+                onClick={handleStartDownload}
+                disabled={checking}
+                className="w-full sm:w-auto px-10 py-4 rounded-full bg-white text-black text-base font-bold shadow-xl hover:bg-neutral-200 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer flex items-center justify-center gap-3 disabled:opacity-60"
+              >
+                {checking ? (
+                  <>
+                    <div className="h-5 w-5 border-2 border-black/20 border-t-black rounded-full animate-spin" />
+                    <span>Checking Artifact...</span>
+                  </>
+                ) : (
+                  <>
+                    <Download className="h-5 w-5" />
+                    <span>Download .exe</span>
+                  </>
+                )}
+              </button>
+
+              {downloadReady && (
+                <span className="text-xs text-[#30d158] font-medium flex items-center gap-1.5 mt-1">
+                  <CheckCircle2 className="h-4 w-4" /> Installer download started.
                 </span>
-              </div>
-              <p className="text-xs sm:text-base text-[#86868b] mt-1.5">
-                For Windows 10 &amp; 11 (64-bit) • Standalone Electron Package
-              </p>
-              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5 sm:gap-3 mt-2.5 sm:mt-3 text-xs sm:text-sm text-[#86868b] font-mono">
-                <span>Size: ~142 MB</span>
-                <span>•</span>
-                <span>Type: x64 Setup</span>
-                <span>•</span>
-                <span>Checksum: SHA-256 Verified</span>
-              </div>
+              )}
             </div>
           </div>
 
-          <div className="flex flex-col items-center lg:items-end gap-2.5 w-full lg:w-auto shrink-0">
-            <button
-              onClick={handleStartDownload}
-              disabled={downloading}
-              className="w-full sm:w-auto px-10 py-4 rounded-full bg-white text-black text-base font-bold shadow-xl hover:bg-neutral-200 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer flex items-center justify-center gap-3"
-            >
-              {downloading ? (
-                <>
-                  <div className="h-5 w-5 border-2 border-black/20 border-t-black rounded-full animate-spin" />
-                  <span>Preparing Installer...</span>
-                </>
-              ) : (
-                <>
-                  <Download className="h-5 w-5" />
-                  <span>Download .exe</span>
-                </>
-              )}
-            </button>
-
-            {downloadComplete && (
-              <span className="text-xs text-[#30d158] font-medium flex items-center gap-1.5 mt-1">
-                <CheckCircle2 className="h-4 w-4" /> Download started successfully!
-              </span>
-            )}
-          </div>
+          {installerError && (
+            <div className="p-4 rounded-2xl bg-[#ff9f0a]/10 border border-[#ff9f0a]/30 text-[#ff9f0a] text-xs sm:text-sm flex items-start gap-3">
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+              <span className="leading-relaxed">{installerError}</span>
+            </div>
+          )}
         </div>
 
         {/* Feature Grid - Expanded Full Width */}

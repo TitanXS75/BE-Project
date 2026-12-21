@@ -8,7 +8,7 @@ from app.config import settings
 from app.db.connection import init_app_database
 from app.ai.student.quiz_generator import QuizGenerator
 from app.ai.student.teach_back import TeachBackEvaluator
-from app.ai.student.flashcard_generator import FlashcardGenerator
+from app.ai.student.study_planner import StudyPlanner
 
 router = APIRouter()
 
@@ -19,6 +19,9 @@ class QuizGenerationRequest(BaseModel):
     unit_id: Optional[str] = None
     questions_count: int = 4
     difficulty: str = "medium"
+    cloud_api_key: Optional[str] = None
+    cloud_provider: Optional[str] = "gemini"
+    cloud_model: Optional[str] = None
 
 
 class QuizGradeRequest(BaseModel):
@@ -37,13 +40,8 @@ class TeachBackEvaluationRequest(BaseModel):
     cloud_model: Optional[str] = None
 
 
-class FlashcardDeckRequest(BaseModel):
-    subject_id: str
-    unit_id: Optional[str] = None
-    count: int = 5
-
-
 class StudyPlanRequest(BaseModel):
+    subject_id: Optional[str] = None
     days_remaining: int = 14
     daily_hours: float = 2.0
 
@@ -57,9 +55,14 @@ async def generate_quiz(payload: QuizGenerationRequest):
             topic=payload.topic,
             unit_id=payload.unit_id,
             questions_count=payload.questions_count,
-            difficulty=payload.difficulty
+            difficulty=payload.difficulty,
+            cloud_api_key=payload.cloud_api_key,
+            cloud_provider=payload.cloud_provider,
+            cloud_model=payload.cloud_model
         )
         return result
+    except RuntimeError as e:
+        raise HTTPException(status_code=503, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to generate quiz: {str(e)}")
 
@@ -118,31 +121,20 @@ async def evaluate_teach_back(payload: TeachBackEvaluationRequest):
             cloud_model=payload.cloud_model
         )
         return result
+    except RuntimeError as e:
+        raise HTTPException(status_code=503, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to evaluate teach-back: {str(e)}")
-
-
-@router.post("/flashcards/generate", summary="Generate spaced repetition flashcards")
-async def generate_flashcards(payload: FlashcardDeckRequest):
-    """Extracts key formulas, definitions, and theorems into flashcards."""
-    try:
-        gen = FlashcardGenerator(subject_id=payload.subject_id)
-        result = await gen.generate_deck(
-            unit_id=payload.unit_id,
-            count=payload.count
-        )
-        return result
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to generate flashcards: {str(e)}")
 
 
 @router.post("/study-plan", summary="Generate adaptive study schedule")
 async def create_study_plan(payload: StudyPlanRequest):
     """Generates day-by-day revision schedule with milestones."""
     try:
-        return FlashcardGenerator.generate_study_plan(
+        return await StudyPlanner.generate_study_plan(
             days_remaining=payload.days_remaining,
-            daily_hours=payload.daily_hours
+            daily_hours=payload.daily_hours,
+            subject_id=payload.subject_id
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to generate study plan: {str(e)}")

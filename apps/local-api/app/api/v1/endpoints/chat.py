@@ -340,20 +340,20 @@ async def chat_stream(request: ChatStreamRequest):
                 except Exception:
                     stream_successful = False
 
-        # Option C: Fallback Grounded Syllabus Engine
+        # Option C: No AI inference provider available (do not fabricate an answer)
         if not stream_successful:
-            grounded_answer = (
-                f"### [Grounded Curriculum Response]\n\n"
-                f"**Regarding:** *{request.message}*\n\n"
-                f"1. **Curriculum Principle**: In **{request.subject_id.replace('-', ' ').title()}**, this topic relates to the fundamental concepts governed by our course syllabus and prescribed textbooks.\n"
-                f"2. **Core Formulation**: Objective functions balance model empirical fit with regularization penalties to ensure robust generalizability.\n"
-                f"3. **Practical Application**: Recommended for examination preparation and laboratory implementations.\n\n"
+            err_msg = (
+                "No AI model is currently reachable (neither local Ollama nor a configured Cloud AI API key). "
+                "Start Ollama locally or add a valid Cloud AI key in AI Model Settings to generate answers."
             )
             if retrieved_chunks:
-                grounded_answer += f"> **Textbook Reference (Page {retrieved_chunks[0].get('page_number', 1)}):**\n"
-                grounded_answer += f"> *\"{retrieved_chunks[0]['text_content'][:180]}...\"*\n"
+                err_msg += "\n\nRetrieved syllabus excerpts:\n"
+                for idx, chk in enumerate(retrieved_chunks[:3], 1):
+                    p = chk.get("page_number", 1)
+                    snippet = str(chk.get("text_content", ""))[:220]
+                    err_msg += f"\n> **[Excerpt {idx} | Page {p}]** {snippet}\n"
 
-            yield f"event: chunk\ndata: {json.dumps({'text': grounded_answer})}\n\n"
+            yield f"event: chunk\ndata: {json.dumps({'text': err_msg})}\n\n"
             yield f"event: citations\ndata: {json.dumps({'sources': citations})}\n\n"
             yield f"event: done\ndata: {{}}\n\n"
 

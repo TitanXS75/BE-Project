@@ -31,7 +31,7 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
   : null;
 
 // ============================================================================
-// LOCAL STORAGE BACKED MOCK STORE (Active when Supabase is not connected)
+// LOCAL STORAGE BACKED STORE (Active when Supabase is not configured)
 // ============================================================================
 
 const STORAGE_KEY = "axiom_erp_local_db_v1";
@@ -400,5 +400,59 @@ export const ErpApi = {
     store.exams.push(newExam);
     saveLocalStore(store);
     return newExam;
+  },
+
+  // --- EXAM MARKS ---
+  async getExamMarks(examId: string): Promise<ExamMark[]> {
+    if (supabase) {
+      const { data, error } = await supabase.from("exam_marks").select("*").eq("exam_id", examId);
+      if (!error && data) return data as ExamMark[];
+    }
+    return getLocalStore().examMarks.filter((m) => m.exam_id === examId);
+  },
+
+  async saveExamMarks(
+    examId: string,
+    entries: Array<{ student_id: string; marks_obtained: number; is_absent?: boolean; remarks?: string }>
+  ): Promise<ExamMark[]> {
+    const now = new Date().toISOString();
+    const store = getLocalStore();
+    const saved: ExamMark[] = [];
+
+    for (const entry of entries) {
+      const idx = store.examMarks.findIndex(
+        (m) => m.exam_id === examId && m.student_id === entry.student_id
+      );
+      if (idx >= 0) {
+        const updated: ExamMark = {
+          ...store.examMarks[idx],
+          marks_obtained: entry.marks_obtained,
+          is_absent: Boolean(entry.is_absent),
+          remarks: entry.remarks,
+        };
+        store.examMarks[idx] = updated;
+        saved.push(updated);
+      } else {
+        const created: ExamMark = {
+          id: `mk-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+          exam_id: examId,
+          student_id: entry.student_id,
+          marks_obtained: entry.marks_obtained,
+          is_absent: Boolean(entry.is_absent),
+          remarks: entry.remarks,
+          created_at: now,
+        };
+        store.examMarks.push(created);
+        saved.push(created);
+      }
+    }
+
+    saveLocalStore(store);
+
+    if (supabase && saved.length > 0) {
+      await supabase.from("exam_marks").upsert(saved, { onConflict: "exam_id,student_id" });
+    }
+
+    return saved;
   },
 };

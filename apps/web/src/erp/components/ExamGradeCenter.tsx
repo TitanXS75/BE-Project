@@ -19,6 +19,7 @@ export function ExamGradeCenter() {
   const [selectedExamId, setSelectedExamId] = useState<string>("");
   const [marksMap, setMarksMap] = useState<Record<string, number>>({});
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [savingMarks, setSavingMarks] = useState(false);
 
   // New Exam Form
   const [newExamName, setNewExamName] = useState("");
@@ -58,6 +59,23 @@ export function ExamGradeCenter() {
     (s) => !activeExam || s.class_id === activeExam.class_id
   );
 
+  useEffect(() => {
+    if (!activeExam?.id) return;
+    let cancelled = false;
+    ErpApi.getExamMarks(activeExam.id).then((savedMarks) => {
+      if (cancelled) return;
+      const loaded: Record<string, number> = {};
+      for (const m of savedMarks) {
+        loaded[m.student_id] = m.marks_obtained;
+      }
+      setMarksMap(loaded);
+      setSaveSuccess(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeExam?.id]);
+
   async function handleCreateExam(e: React.FormEvent) {
     e.preventDefault();
     if (!newExamName.trim()) return;
@@ -83,9 +101,21 @@ export function ExamGradeCenter() {
     setSaveSuccess(false);
   };
 
-  const handleSaveMarks = () => {
-    setSaveSuccess(true);
-    setTimeout(() => setSaveSuccess(false), 4000);
+  const handleSaveMarks = async () => {
+    if (!activeExam) return;
+    setSavingMarks(true);
+    try {
+      const entries = examStudents.map((stu) => ({
+        student_id: stu.id,
+        marks_obtained: marksMap[stu.id] !== undefined ? marksMap[stu.id] : 0,
+        is_absent: false,
+      }));
+      await ErpApi.saveExamMarks(activeExam.id, entries);
+      setSaveSuccess(true);
+      setTimeout(() => setSaveSuccess(false), 4000);
+    } finally {
+      setSavingMarks(false);
+    }
   };
 
   const getCalculatedGrade = (score: number, maxScore: number) => {
@@ -190,9 +220,10 @@ export function ExamGradeCenter() {
                 </div>
                 <button
                   onClick={handleSaveMarks}
-                  className="btn-apple-primary px-5 py-2 rounded-full text-xs font-semibold self-start sm:self-auto cursor-pointer"
+                  disabled={savingMarks}
+                  className="btn-apple-primary px-5 py-2 rounded-full text-xs font-semibold self-start sm:self-auto cursor-pointer disabled:opacity-60"
                 >
-                  Save Marks Sheet
+                  {savingMarks ? "Saving..." : "Save Marks Sheet"}
                 </button>
               </div>
 
@@ -216,14 +247,13 @@ export function ExamGradeCenter() {
                       </tr>
                     ) : (
                       examStudents.map((stu, idx) => {
-                        const defaultScore = 75 + ((idx * 7) % 20);
-                        const currentMark = marksMap[stu.id] !== undefined ? marksMap[stu.id] : defaultScore;
+                        const currentMark = marksMap[stu.id] !== undefined ? marksMap[stu.id] : 0;
                         const gradeInfo = getCalculatedGrade(currentMark, activeExam.total_marks);
 
                         return (
                           <tr key={stu.id} className="hover:bg-white/[0.02] transition-colors">
                             <td className="px-4 py-3 font-mono text-[11px] text-[#86868b]">
-                              {stu.roll_number || `CS-${idx + 1}`}
+                              {stu.roll_number || "-"}
                             </td>
                             <td className="px-4 py-3 font-semibold text-white">
                               {stu.first_name} {stu.last_name}

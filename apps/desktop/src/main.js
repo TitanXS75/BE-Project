@@ -4,7 +4,53 @@ const fs = require('fs');
 const daemon = require('./daemon');
 
 const isDev = process.argv.includes('--dev') || process.env.NODE_ENV === 'development';
-const projectRoot = path.resolve(__dirname, '..', '..');
+const projectRoot = path.resolve(__dirname, '..', '..', '..');
+
+function getRendererBundleCandidates() {
+  const candidates = [];
+  if (process.resourcesPath) {
+    candidates.push(path.join(process.resourcesPath, 'web-dist', 'index.html'));
+  }
+  candidates.push(
+    path.join(__dirname, '..', 'web-dist', 'index.html'),
+    path.join(projectRoot, 'apps', 'web', 'dist', 'index.html')
+  );
+  return candidates;
+}
+
+function resolveRendererBundlePath() {
+  for (const candidate of getRendererBundleCandidates()) {
+    if (fs.existsSync(candidate)) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+function buildMissingRendererHtml() {
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Axiom Desktop - Web Bundle Missing</title>
+  <style>
+    body { margin: 0; background: #000; color: #f5f5f7; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+    .card { max-width: 540px; padding: 32px; border-radius: 20px; background: #161618; border: 1px solid rgba(255,255,255,0.1); }
+    h1 { margin: 0 0 12px; font-size: 20px; }
+    p { margin: 0 0 14px; color: #a1a1a6; line-height: 1.5; font-size: 14px; }
+    code { background: #0e0e10; border: 1px solid rgba(255,255,255,0.1); padding: 2px 6px; border-radius: 6px; color: #38bdf8; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Axiom frontend bundle not found</h1>
+    <p>No compiled web bundle (<code>apps/web/dist/index.html</code>) or active Vite dev server (<code>http://127.0.0.1:7575</code>) was detected.</p>
+    <p>Run <code>npm run build:web</code> for production desktop mode, or <code>npm run dev:web</code> before launching in development mode.</p>
+  </div>
+</body>
+</html>`;
+  return `data:text/html;charset=UTF-8,${encodeURIComponent(html)}`;
+}
 
 let mainWindow = null;
 let pendingRSSHFile = null;
@@ -96,26 +142,32 @@ async function createWindow() {
     });
   });
 
-  // Determine renderer URL
+  // Determine renderer source: dev server in --dev mode, bundled dist/index.html in production
   const devUrl = 'http://127.0.0.1:7575';
-  const fallbackUrl = 'http://127.0.0.1:8000';
+  const bundlePath = resolveRendererBundlePath();
 
   if (isDev) {
-    try {
-      await mainWindow.loadURL(devUrl);
-    } catch (err) {
-      console.warn(`[Axiom Desktop] Could not connect to dev server at ${devUrl}, loading local API root.`);
-      await mainWindow.loadURL(fallbackUrl).catch(() => {});
-    }
-  } else {
-    // In production, try loading devUrl or local packaged server
-    const isDevServerRunning = await daemon.checkEndpoint(devUrl, 800);
+    const isDevServerRunning = await daemon.checkEndpoint(devUrl, 1200);
     if (isDevServerRunning) {
       await mainWindow.loadURL(devUrl);
+    } else if (bundlePath) {
+      console.warn(`[Axiom Desktop] Dev server not reachable at ${devUrl}, loading built bundle: ${bundlePath}`);
+      await mainWindow.loadFile(bundlePath);
     } else {
-      await mainWindow.loadURL(devUrl).catch(async () => {
-        await mainWindow.loadURL(fallbackUrl).catch(() => {});
-      });
+      console.warn(`[Axiom Desktop] Neither dev server (${devUrl}) nor built web bundle found.`);
+      await mainWindow.loadURL(buildMissingRendererHtml());
+    }
+  } else if (bundlePath) {
+    console.log(`[Axiom Desktop] Loading bundled renderer: ${bundlePath}`);
+    await mainWindow.loadFile(bundlePath);
+  } else {
+    const isDevServerRunning = await daemon.checkEndpoint(devUrl, 800);
+    if (isDevServerRunning) {
+      console.warn(`[Axiom Desktop] Built web bundle missing, falling back to running dev server: ${devUrl}`);
+      await mainWindow.loadURL(devUrl);
+    } else {
+      console.error('[Axiom Desktop] No built web bundle found (expected apps/web/dist/index.html).');
+      await mainWindow.loadURL(buildMissingRendererHtml());
     }
   }
 

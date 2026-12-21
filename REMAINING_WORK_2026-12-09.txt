@@ -11,10 +11,10 @@ several broken integrations, missing file-format extractors, static/hardcoded
 AI generators, incomplete Electron production packaging, unused shared monorepo
 packages, and mobile/tablet responsiveness issues in the main workspace shell.
 
-Verification Status as of 2026-12-09:
+Verification Status as of 2026-12-21:
 - apps/web ESLint (`npm run lint --workspace=apps/web`): Passing
 - apps/web TypeScript (`npx tsc -p apps/web/tsconfig.json --noEmit`): Passing
-- apps/local-api Phase 4 & Part 1 verification: Passing (with `test_phase4.py` and Part 1 backend verification)
+- apps/local-api Phase 4 & Phase 5 verification: Passing (`test_phase4.py`, `test_phase5.py`)
 
 
 ================================================================================
@@ -51,77 +51,96 @@ PART 1: CRITICAL BUGS & BROKEN INTEGRATIONS [COMPLETED]
 
 
 ================================================================================
-PART 2: STATIC / MOCKED LOGIC STILL REMAINING
+PART 2: STATIC / MOCKED LOGIC STILL REMAINING [COMPLETED 2026-12-21]
 ================================================================================
 
-1. Hardcoded Student & Teacher AI Generators (Not Dynamically Grounded)
-   - `apps/local-api/app/ai/student/quiz_generator.py`:
-     * Retrieves chunks from `HybridRetriever` only for `page_number` and
-       returns the same 4 hardcoded Machine Learning MCQs regardless of subject,
-       unit, or difficulty.
-   - `apps/local-api/app/ai/teacher/pyq_analyzer.py`:
-     * Returns 4 hardcoded Machine Learning predictions (`L1 vs L2`,
-       `Bias-Variance`, `Normal Equation`, `Logistic Regression`) for every
-       subject.
-   - `apps/local-api/app/ai/teacher/slide_generator.py`:
-     * Uses a fixed 5-slide template inserting only 1 truncated snippet
-       (`context_snippets[0][:130]`).
-   - Fix needed: Generate quizzes, PYQ predictions, and slide outlines
-     dynamically from subject SQLite/LanceDB chunks + local Ollama / configured
-     cloud LLM (with clean subject-aware fallbacks).
+1. [DONE] Hardcoded Student & Teacher AI Generators (Now Dynamically Grounded)
+   - Added shared `apps/local-api/app/ai/llm_client.py` supporting Cloud AI
+     providers (Gemini, OpenAI, Anthropic, Groq, DeepSeek, OpenRouter) and
+     local Ollama (`/api/chat` with `format: "json"`), returning `None` cleanly
+     when unreachable.
+   - Updated `apps/local-api/app/ai/student/quiz_generator.py`,
+     `apps/local-api/app/ai/teacher/pyq_analyzer.py`,
+     `apps/local-api/app/ai/teacher/slide_generator.py`, and
+     `apps/local-api/app/ai/student/teach_back.py` to generate dynamically from
+     retrieved chunks, SQLite units/chapters/PYQs, and LLM inference with
+     subject-aware fallbacks (zero hardcoded Machine Learning outputs).
+   - Refactored `apps/local-api/app/api/v1/endpoints/teacher.py`
+     (`analyze_curriculum_document`) to reuse `generate_json_completion` and
+     forward optional cloud config to slide generation.
+   - Forwarded optional cloud config through
+     `apps/local-api/app/api/v1/endpoints/student.py` (`quizzes/generate`) and
+     `apps/web/src/app/page.tsx` + `apps/web/src/lib/api.ts`.
 
-2. Client-Side `setTimeout` Simulations & Dummy Downloads
-   - `apps/web/src/components/DownloadScreen.tsx` (lines 22-39):
-     * Clicking "Download .exe" generates a dummy plain-text Blob named
-       `Axiom-Setup-1.0.0.exe` instead of linking to a real installer artifact.
-   - `apps/web/src/app/page.tsx`:
-     * `handleAuthSuccess` (lines 493-524) simulates diagnostics steps with
-       nested `setTimeout` calls.
-     * `handleSendMessage` (line 620) and `handleEvaluateTeachBack` (line 656)
-       still contain `setTimeout` mock fallbacks when backend calls fail.
-   - `apps/web/src/components/student/StudentWelcomeHub.tsx` (lines 109-138):
-     * Uses timed `setTimeout` stages to simulate `.rssh` mounting rather than
-       awaiting real curriculum/vector readiness checks.
+2. [DONE] Client-Side `setTimeout` Simulations & Dummy Downloads Removed
+   - `apps/web/src/components/DownloadScreen.tsx`: Replaced dummy plain-text
+     Blob disguised as `Axiom-Setup-1.0.0.exe` with a real HEAD artifact check
+     and honest build-command guidance (`npm run package:desktop`) when no
+     compiled installer binary is hosted.
+   - `apps/web/src/app/page.tsx`: Replaced nested `setTimeout` diagnostics in
+     `handleAuthSuccess` with awaited `fetchSystemDiagnostics()` and
+     `requestModelRecommendation()` calls; replaced mock chat response and mock
+     A+ teach-back fallback with honest backend-unreachable messages.
+   - `apps/web/src/components/student/StudentWelcomeHub.tsx`: Replaced timed
+     `setTimeout` `.rssh` mounting stages with real `inspectRSSHPackage()` and
+     `fetchCurriculum()` verification checks and retry/error handling.
 
-3. ERP Data Persistence Gaps
-   - `apps/web/src/erp/supabase.ts`: Uses `localStorage` mock store unless
-     `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are configured.
-   - `apps/web/src/erp/components/ExamGradeCenter.tsx` (lines 86-89):
-     * `handleSaveMarks` only sets `saveSuccess(true)` with `setTimeout`;
-       edited student marks are not persisted via `ErpApi` (`localStorage` or
-       Supabase) and reset on reload.
+3. [DONE] ERP Exam Marks Persistence Wired
+   - Added `ErpApi.getExamMarks(examId)` and `ErpApi.saveExamMarks(examId, ...)`
+     in `apps/web/src/erp/supabase.ts` (persisted to `localStorage` and
+     Supabase `exam_marks`).
+   - Updated `apps/web/src/erp/components/ExamGradeCenter.tsx` to load saved
+     marks per exam and persist edits on save instead of resetting on reload.
 
-4. Deprecated Flashcards Leftover in Backend & Tests
-   - Flashcards UI was removed from `StudentWorkspace.tsx` and
-     `WorkspaceSidebar.tsx`, but `POST /api/v1/student/flashcards/generate`,
-     `FlashcardGenerator`, and flashcard tests in `tests/test_phase5.py` still
-     exist (note: `FlashcardGenerator.generate_study_plan` is still used by
-     `/student/study-plan`).
+4. [DONE] Deprecated Flashcards Leftover Removed & StudyPlanner Extracted
+   - Extracted subject-aware `StudyPlanner` into
+     `apps/local-api/app/ai/student/study_planner.py` (reads actual SQLite
+     units/chapters per `subject_id`).
+   - Removed `apps/local-api/app/ai/student/flashcard_generator.py`,
+     `POST /api/v1/student/flashcards/generate` in `student.py`, and unused
+     `generateFlashcardDeck` in `apps/web/src/lib/api.ts`.
+   - Updated `apps/web/src/components/student/StudentWorkspace.tsx` to load
+     study plans dynamically for the active `subjectId` and display real errors.
+   - Updated `apps/local-api/tests/test_phase5.py` to test `StudyPlanner` and
+     assert `/student/flashcards/generate` returns 404.
 
 
 ================================================================================
-PART 3: DESKTOP PACKAGING, MONOREPO & RULES COMPLIANCE
+PART 3: DESKTOP PACKAGING, MONOREPO & RULES COMPLIANCE [COMPLETED 2026-12-21]
 ================================================================================
 
-1. Electron Desktop Packaging (`apps/desktop`) Incomplete
-   - Missing `apps/desktop/assets/` directory (`icon.ico`, `rssh-file.ico`,
-     `icon.png` referenced in `apps/desktop/package.json` and `src/main.js`).
-     Running `npm run package:desktop` / `electron-builder` will fail without them.
-   - Production renderer loading in `apps/desktop/src/main.js` (lines 100-120)
-     still attempts `http://127.0.0.1:7575` (Vite dev server) or
-     `http://127.0.0.1:8000` (FastAPI JSON root) instead of loading the built
-     `apps/web/dist/index.html` bundle or serving static assets from FastAPI.
+1. [DONE] Electron Desktop Packaging (`apps/desktop`) Complete
+   - Generated genuine multi-resolution icon assets in `apps/desktop/assets/`
+     from Axiom's 3D brand artwork: `icon.png` (512x512 RGBA PNG), `icon.ico`
+     and `rssh-file.ico` (16x16 through 256x256 RGBA ICO).
+   - Fixed `apps/desktop/src/main.js` to resolve `projectRoot` to the monorepo
+     root (was one level too shallow), load the real bundled
+     `apps/web/dist/index.html` via `mainWindow.loadFile(...)` in production
+     (checking `process.resourcesPath/web-dist/index.html` and workspace
+     `apps/web/dist/index.html`), and show an honest dark-glass error page if
+     neither a bundle nor Vite dev server is available (no FastAPI JSON root
+     fallback).
+   - Fixed `apps/desktop/src/daemon.js` uvicorn invocation (`--app-dir .` when
+     `cwd` is `apps/local-api`) and added `resourcesPath` fallback.
+   - Added `extraResources` (`../web/dist` -> `web-dist`) in
+     `apps/desktop/package.json` and `base: "./"` in `apps/web/vite.config.ts`
+     so compiled assets resolve correctly under `file://` in Electron.
+   - Removed emoji icons from `apps/desktop/README.md`.
 
-2. Shared Monorepo Packages Unused by `apps/web`
-   - `packages/common` and `packages/ui` contain TypeScript types and tokens,
-     but `apps/web/src` does not import `@axiom/common` or `@axiom/ui`; types
-     and styling tokens remain duplicated in `apps/web/src/lib/api.ts` and
-     `apps/web/src/erp/types.ts`.
+2. [DONE] Shared Monorepo Packages Wired Into `apps/web`
+   - Added `@axiom/common` and `@axiom/ui` workspace dependencies in
+     `apps/web/package.json`, path mappings in `apps/web/tsconfig.json`, and
+     resolve aliases in `apps/web/vite.config.ts`.
+   - Aligned `OllamaDiagnostics` / `SystemDiagnostics` in
+     `packages/common/src/types/system.ts` with the live backend schema.
+   - Re-exported shared types from `@axiom/common` in `apps/web/src/lib/api.ts`
+     (removing duplicated local definitions), and wired `@axiom/common` +
+     `@axiom/ui` into `SpecsModal.tsx` (also removing leftover hardcoded
+     hardware fallback specs) and `AIModelSettingsModal.tsx`.
 
-3. Backend Console Emoji Log
-   - `apps/local-api/app/main.py` (lines 19, 20, 23) prints emoji characters in
-     startup/shutdown console logs (note: `apps/web/src` is clean of arrows and
-     emojis).
+3. [DONE] Backend Console Emoji Log
+   - Removed emoji characters from startup/shutdown console logs in
+     `apps/local-api/app/main.py` during the zero-mock cleanup.
 
 
 ================================================================================

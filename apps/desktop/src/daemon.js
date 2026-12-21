@@ -45,6 +45,21 @@ function getPythonExecutable(projectRoot) {
   return process.platform === 'win32' ? 'python' : 'python3';
 }
 
+function resolveLocalApiDir(projectRoot) {
+  const candidates = [
+    path.join(projectRoot, 'apps', 'local-api'),
+  ];
+  if (process.resourcesPath) {
+    candidates.unshift(path.join(process.resourcesPath, 'local-api'));
+  }
+  for (const dir of candidates) {
+    if (fs.existsSync(path.join(dir, 'app', 'main.py'))) {
+      return dir;
+    }
+  }
+  return path.join(projectRoot, 'apps', 'local-api');
+}
+
 /**
  * Ensures the FastAPI local backend is running. Spawns it if not running.
  */
@@ -59,12 +74,12 @@ async function ensureBackendRunning(projectRoot) {
 
   console.log('[Daemon] Spawning local FastAPI backend process...');
   const pythonExe = getPythonExecutable(projectRoot);
-  const appDir = path.join(projectRoot, 'apps', 'local-api');
+  const appDir = resolveLocalApiDir(projectRoot);
 
   try {
     backendProcess = spawn(
       pythonExe,
-      ['-m', 'uvicorn', 'app.main:app', '--app-dir', 'app', '--port', '8000', '--host', '127.0.0.1'],
+      ['-m', 'uvicorn', 'app.main:app', '--app-dir', '.', '--port', '8000', '--host', '127.0.0.1'],
       {
         cwd: appDir,
         detached: false,

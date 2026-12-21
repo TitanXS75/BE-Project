@@ -245,15 +245,18 @@ export function StudentWorkspace({
   // ─── QUIZ GRADING & DIAGNOSTIC STATE ───
   const [localGradeResult, setLocalGradeResult] = useState<QuizGradeResult | null>(null);
   const [gradingAttempt, setGradingAttempt] = useState(false);
+  const [quizGradeError, setQuizGradeError] = useState<string | null>(null);
 
   // Reset grade report when a new quiz is synthesized
   useEffect(() => {
     setLocalGradeResult(null);
+    setQuizGradeError(null);
   }, [quizQuestions]);
 
   const handleGradeQuiz = async () => {
     if (quizQuestions.length === 0) return;
     setGradingAttempt(true);
+    setQuizGradeError(null);
     try {
       const res = await gradeQuizAttempt({
         subject_id: subjectId || "general",
@@ -265,36 +268,9 @@ export function StudentWorkspace({
       if (onGradeQuizAttempt) {
         onGradeQuizAttempt(res);
       }
-    } catch {
-      // Diagnostic local fallback
-      const total = quizQuestions.length;
-      let correct = 0;
-      const feedback = quizQuestions.map((q) => {
-        const userSel = selectedAnswers[q.id];
-        const isCorr = userSel === q.correct;
-        if (isCorr) correct++;
-        return {
-          question_id: String(q.id),
-          question: q.question,
-          user_answer: userSel !== undefined ? (q.options?.[userSel] || String(userSel)) : "Unanswered",
-          correct_answer: q.options?.[q.correct] || "Correct Solution",
-          is_correct: isCorr,
-          explanation: q.explanation || "",
-          page_reference: q.page_reference
-        };
-      });
-      const pct = total > 0 ? Math.round((correct / total) * 100) : 0;
-      const fallbackResult: QuizGradeResult = {
-        total_questions: total,
-        correct_answers: correct,
-        score_percentage: pct,
-        grade: pct >= 85 ? "Mastery" : pct >= 70 ? "Proficient" : "Needs Revision",
-        feedback
-      };
-      setLocalGradeResult(fallbackResult);
-      if (onGradeQuizAttempt) {
-        onGradeQuizAttempt(fallbackResult);
-      }
+    } catch (err: any) {
+      setLocalGradeResult(null);
+      setQuizGradeError(err?.message || "Failed to grade quiz. Ensure the local API server is running.");
     } finally {
       setGradingAttempt(false);
     }
@@ -317,56 +293,41 @@ export function StudentWorkspace({
       return {};
     }
   });
-  const [studyPlanSchedule, setStudyPlanSchedule] = useState<Array<{ day: number; focus: string; practice: string }>>([
-    { day: 1, focus: `${activeUnit}: Core Foundations & Mathematical Proofs`, practice: "5 Short Practice Questions" },
-    { day: 2, focus: `${activeUnit}: Parameter Convergence & Optimality`, practice: "1 Derivation Problem" },
-    { day: 3, focus: "Regularization Techniques & Sparsity Constraints", practice: "Feynman Teach-Back Drill" },
-    { day: 4, focus: "Cross-Validation & Hyperparameter Tuning", practice: "Adaptive Quiz Assessment" },
-    { day: 5, focus: "Bias-Variance Decomposition & Generalization Limits", practice: "PYQ 2024 Exam Review" },
-    { day: 6, focus: "Ensemble Methods & Algorithmic Complexity", practice: "Self-Assessment Practice & Problem Solving" },
-    { day: 7, focus: "Mid-Term Diagnostic Mock Examination", practice: "Full 50-Mark Assessment" },
-    { day: 8, focus: "High-Yield Derivations & Model Robustness", practice: "Speed Derivation Session" },
-    { day: 9, focus: "Unsupervised Clustering & Convergence Theorems", practice: "Quiz Assessment 2" },
-    { day: 10, focus: "Five-Year PYQ High-Frequency Recurring Themes", practice: "Section C Exam Focus" },
-    { day: 11, focus: "Formula Consolidation & Theorem Sheets", practice: "Analytical Proofs Review" },
-    { day: 12, focus: "Full University Mock Examination", practice: "Timed 3-Hour Simulation" },
-    { day: 13, focus: "Targeted Weak Area Remediation", practice: "Diagnostic Teach-Back" },
-    { day: 14, focus: "Final Syllabus Summary & High-Yield Blueprint", practice: "Final Confidence Review" },
-  ]);
+  const [studyPlanSchedule, setStudyPlanSchedule] = useState<Array<{ day: number; focus: string; practice: string }>>([]);
+  const [studyPlanError, setStudyPlanError] = useState<string | null>(null);
 
   const handleFetchStudyPlan = async () => {
     setGeneratingPlan(true);
+    setStudyPlanError(null);
     try {
       const res = await generateStudyPlan({
+        subject_id: subjectId,
         days_remaining: daysRemaining,
         daily_hours: dailyHours
       });
       if (res && res.schedule && res.schedule.length > 0) {
         setStudyPlanSchedule(res.schedule);
+      } else {
+        setStudyPlanSchedule([]);
+        setStudyPlanError("Backend returned an empty study plan.");
       }
-    } catch {
-      // Offline fallback
-      const newSched: Array<{ day: number; focus: string; practice: string }> = [];
-      for (let d = 1; d <= daysRemaining; d++) {
-        if (d === 1) {
-          newSched.push({ day: d, focus: `${activeUnit}: Core Foundations & Proofs`, practice: "5 Short Practice Questions" });
-        } else if (d === daysRemaining) {
-          newSched.push({ day: d, focus: "Final Comprehensive Revision & High-Yield Blueprint", practice: "Final Confidence Drill" });
-        } else if (d % 7 === 0) {
-          newSched.push({ day: d, focus: `Comprehensive Milestone Diagnostic Test (Day ${d})`, practice: "Timed Mock Examination" });
-        } else if (d % 3 === 0) {
-          newSched.push({ day: d, focus: "PYQ Examination Questions & High-Probability Solutions", practice: "Speed Answering Drill" });
-        } else if (d % 2 === 0) {
-          newSched.push({ day: d, focus: "Algorithmic Formulations & Problem Solving", practice: "Adaptive Quiz Assessment" });
-        } else {
-          newSched.push({ day: d, focus: "Theoretical Rigor & Concept Clarification", practice: "Feynman Teach-Back Drill" });
-        }
-      }
-      setStudyPlanSchedule(newSched);
+    } catch (err: any) {
+      setStudyPlanError(err?.message || "Failed to generate study plan. Ensure the local API server is running.");
     } finally {
       setGeneratingPlan(false);
     }
   };
+
+  useEffect(() => {
+    setStudyPlanSchedule([]);
+    setStudyPlanError(null);
+  }, [subjectId]);
+
+  useEffect(() => {
+    if (activeTab === "study_plan" && studyPlanSchedule.length === 0 && !generatingPlan && !studyPlanError) {
+      handleFetchStudyPlan();
+    }
+  }, [activeTab, subjectId, studyPlanSchedule.length]);
 
   const toggleDayCompletion = (dayNum: number) => {
     setCompletedDays((prev) => {
@@ -531,6 +492,13 @@ export function StudentWorkspace({
               )}
             </div>
           </div>
+
+          {quizGradeError && (
+            <div className="p-4 rounded-2xl bg-[#ff453a]/10 border border-[#ff453a]/30 text-xs text-[#ff453a] flex items-center gap-2.5">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{quizGradeError}</span>
+            </div>
+          )}
 
           {/* DIAGNOSTIC GRADE REPORT BANNER (WHEN GRADED) */}
           {localGradeResult && (
@@ -1010,8 +978,20 @@ export function StudentWorkspace({
             />
           </div>
 
+          {studyPlanError && (
+            <div className="p-4 rounded-2xl bg-[#ff453a]/10 border border-[#ff453a]/30 text-xs text-[#ff453a] flex items-center gap-2.5">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{studyPlanError}</span>
+            </div>
+          )}
+
           {/* Schedule Timeline */}
           <div className="flex flex-col gap-3">
+            {studyPlanSchedule.length === 0 && !generatingPlan && !studyPlanError && (
+              <div className="p-8 rounded-2xl bg-[#161618] border border-white/10 text-center text-xs text-[#86868b]">
+                Click Generate Schedule to build a revision plan from the active subject syllabus.
+              </div>
+            )}
             {studyPlanSchedule.map((item) => {
               const isDone = !!completedDays[item.day];
               return (

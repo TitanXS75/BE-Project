@@ -57,62 +57,8 @@ export function RSSHPackageViewerModal({
       })
       .catch((err) => {
         if (isMounted) {
-          // Fallback realistic inspection structure if server is initializing
-          setInspection({
-            package_id: slug,
-            subject_name: subjectName,
-            academic_year: "2026-2027",
-            author: "Department of Computer Science & Engineering",
-            package_file: `${slug}-2026.rssh`,
-            total_size_bytes: 4859200,
-            manifest: {
-              package_id: slug,
-              subject_name: subjectName,
-              academic_year: "2026-2027",
-              teacher_name: "Faculty & Curriculum Board",
-              institution_name: "University Engineering Faculty",
-              schema_version: "1.0.0",
-              created_at: new Date().toISOString()
-            },
-            database: {
-              path: "subject.db",
-              units_count: 4,
-              chapters_count: 14,
-              documents_count: 3,
-              chunks_count: 145,
-              units: [
-                { id: "u1", unit_number: 1, title: "Unit 1: Foundations & Theory", description: "Theoretical core and formal foundations" },
-                { id: "u2", unit_number: 2, title: "Unit 2: Linear & Algorithmic Models", description: "Analytical formulations and optimizations" },
-                { id: "u3", unit_number: 3, title: "Unit 3: Applied Systems & Methods", description: "Empirical bounds and computational paradigms" },
-                { id: "u4", unit_number: 4, title: "Unit 4: Advanced Architectures", description: "State-of-the-art topics and case studies" }
-              ],
-              documents: [
-                { id: "d1", filename: `${slug.replace(/-/g, "_")}_prescribed_textbook.pdf`, doc_type: "Textbook", file_size_bytes: 3200000, chunk_count: 88 },
-                { id: "d2", filename: "University_Syllabus_2026.pdf", doc_type: "Syllabus", file_size_bytes: 450000, chunk_count: 12 },
-                { id: "d3", filename: "Faculty_Curriculum_Notes.pdf", doc_type: "Notes", file_size_bytes: 1200000, chunk_count: 45 }
-              ],
-              sample_pyqs: [
-                { id: "q1", year: 2025, marks: 10, bloom_level: "Analyze", topic_tag: "Foundations", preview: "Derive the mathematical formulation and optimization bounds." },
-                { id: "q2", year: 2024, marks: 8, bloom_level: "Apply", topic_tag: "Algorithms", preview: "Explain the algorithmic trade-offs with complexity proofs." }
-              ]
-            },
-            vectors: {
-              status: "mounted",
-              engine: "LanceDB Embedded (Dense)",
-              dimensions: 384,
-              metric: "Cosine Similarity (1 - cos(θ))",
-              indexed_chunks: 145,
-              storage_bytes: 128450
-            },
-            archive_tree: [
-              { path: "manifest.json", size_bytes: 540, type: "json" },
-              { path: "subject.db", size_bytes: 384000, type: "database" },
-              { path: "vectors/data.lance", size_bytes: 128450, type: "vector" },
-              { path: "vectors/_indices/vector_index.lance", size_bytes: 40960, type: "vector" },
-              { path: "documents/prescribed_textbook.pdf", size_bytes: 3200000, type: "file" },
-              { path: "documents/syllabus_2026.pdf", size_bytes: 450000, type: "file" }
-            ]
-          });
+          setInspection(null);
+          setError(err?.message || `Unable to inspect package '${slug}'. Ensure the local API server is running and the package exists.`);
           setLoading(false);
         }
       });
@@ -227,6 +173,11 @@ export function RSSHPackageViewerModal({
             <span className="text-xs text-[#86868b] font-mono">
               Unpacking .rssh archive headers and reading metadata...
             </span>
+          </div>
+        ) : error ? (
+          <div className="p-6 rounded-2xl bg-[#ff453a]/10 border border-[#ff453a]/30 text-xs text-[#ff453a] flex flex-col gap-2">
+            <span className="font-bold">Package Inspection Unavailable</span>
+            <span>{error}</span>
           </div>
         ) : (
           <div className="flex flex-col gap-4 text-xs">

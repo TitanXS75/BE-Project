@@ -14,7 +14,6 @@ import {
   EyeOff,
   CheckCircle2,
   ChevronLeft,
-  Sparkles,
   KeyRound,
   IdCard
 } from "lucide-react";
@@ -127,8 +126,12 @@ export function AuthScreen({
 
     setTimeout(() => {
       setIsSubmitting(false);
+      const derivedName =
+        fullName.trim() ||
+        emailOrId.trim().split("@")[0] ||
+        (role === "student" ? "Student" : role === "teacher" ? "Faculty" : "Administrator");
       const user: AuthUser = {
-        name: fullName.trim() || (role === "student" ? "Alex Vance" : role === "teacher" ? "Prof. Alan Mitchell" : "System Administrator"),
+        name: derivedName,
         email: emailOrId.trim(),
         role: role,
         idNumber: idNumber.trim() || undefined,
@@ -145,34 +148,6 @@ export function AuthScreen({
 
       onAuthSuccess(user);
     }, 500);
-  };
-
-  const handleQuickDemo = (demoRole: "student" | "teacher" | "admin") => {
-    const demoUsers: Record<"student" | "teacher" | "admin", AuthUser> = {
-      student: {
-        name: "Alex Vance",
-        email: "alex.vance@campus.edu",
-        role: "student",
-        idNumber: "CS2026-084",
-        department: "Computer Science & Engineering"
-      },
-      teacher: {
-        name: "Prof. Alan Mitchell",
-        email: "alan.mitchell@faculty.edu",
-        role: "teacher",
-        idNumber: "FAC-COMP-402",
-        department: "School of Computing Sciences"
-      },
-      admin: {
-        name: "Dr. Eleanor Sterling",
-        email: "admin@enterprise-erp.edu",
-        role: "admin",
-        idNumber: "INST-ADMIN-01",
-        department: "Office of Academic Administration"
-      }
-    };
-
-    onAuthSuccess(demoUsers[demoRole]);
   };
 
   const roleSwitchOptions = [
@@ -294,21 +269,6 @@ export function AuthScreen({
                   })}
                 </div>
               </div>
-            </div>
-
-            {/* Quick Demo Access Bar */}
-            <div className="pt-3.5 border-t border-white/[0.08] flex flex-col gap-1.5 relative z-10">
-              <span className="text-xs text-[#86868b] block">
-                Local Evaluation Environment
-              </span>
-              <button
-                type="button"
-                onClick={() => handleQuickDemo(role)}
-                className="w-full py-2.5 px-4 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-xs sm:text-sm font-semibold text-white border border-white/10 flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-98"
-              >
-                <Sparkles className="h-4 w-4 text-[#0071e3]" />
-                <span>Instant Demo Access as {role === "student" ? "Student" : role === "teacher" ? "Faculty" : "Admin"}</span>
-              </button>
             </div>
           </div>
 

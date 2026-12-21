@@ -16,9 +16,9 @@ import {
   Server,
   Globe
 } from "lucide-react";
+import type { CloudAiConfig, CloudProvider } from "@axiom/common";
+import { AXIOM_COLORS } from "@axiom/ui";
 import {
-  CloudAiConfig,
-  CloudProvider,
   DEFAULT_CLOUD_MODELS,
   validateCloudApiKey
 } from "@/lib/api";
@@ -49,7 +49,7 @@ const PROVIDERS_INFO: Record<
     keyLink: "https://aistudio.google.com/app/apikey",
     keyPlaceholder: "AIzaSy...",
     description: "High speed, native long context, and free tier for instant curriculum reasoning.",
-    color: "#0071e3"
+    color: AXIOM_COLORS.accent.appleBlue
   },
   openrouter: {
     name: "OpenRouter",

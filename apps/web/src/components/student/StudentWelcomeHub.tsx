@@ -15,7 +15,7 @@ import {
   AlertCircle,
   FileArchive
 } from "lucide-react";
-import { importRSSHPackage } from "@/lib/api";
+import { fetchCurriculum, importRSSHPackage, inspectRSSHPackage } from "@/lib/api";
 import { AppleLoader } from "../ui/AppleLoader";
 
 export interface SubjectItem {
@@ -46,6 +46,7 @@ export function StudentWelcomeHub({
   const [isMounting, setIsMounting] = useState(false);
   const [mountStep, setMountStep] = useState(0);
   const [mountProgress, setMountProgress] = useState(0);
+  const [mountError, setMountError] = useState<string | null>(null);
 
   // Import Modal State
   const [showImportModal, setShowImportModal] = useState(false);
@@ -101,41 +102,48 @@ export function StudentWelcomeHub({
   const handleStartMounting = (subjectName: string) => {
     setSelected(subjectName);
     onSelectSubject(subjectName);
+    setMountError(null);
     setIsMounting(true);
     setMountStep(0);
-    setMountProgress(25);
+    setMountProgress(15);
   };
 
   useEffect(() => {
     if (!isMounting) return;
 
-    const timer1 = setTimeout(() => {
-      setMountStep(1);
-      setMountProgress(55);
-    }, 450);
+    let cancelled = false;
+    const slug = selected.toLowerCase().replace(/\s+/g, "-");
 
-    const timer2 = setTimeout(() => {
-      setMountStep(2);
-      setMountProgress(85);
-    }, 900);
+    async function verifyAndMount() {
+      try {
+        setMountStep(0);
+        setMountProgress(25);
+        await inspectRSSHPackage(slug);
+        if (cancelled) return;
 
-    const timer3 = setTimeout(() => {
-      setMountStep(3);
-      setMountProgress(100);
-    }, 1350);
+        setMountStep(1);
+        setMountProgress(60);
+        await fetchCurriculum(slug);
+        if (cancelled) return;
 
-    const timer4 = setTimeout(() => {
-      setIsMounting(false);
-      onEnterWorkspace();
-    }, 1800);
+        setMountStep(3);
+        setMountProgress(100);
+        setIsMounting(false);
+        onEnterWorkspace();
+      } catch (err: any) {
+        if (cancelled) return;
+        setMountError(
+          err?.message || "Could not verify package readiness with local API server."
+        );
+      }
+    }
+
+    verifyAndMount();
 
     return () => {
-      clearTimeout(timer1);
-      clearTimeout(timer2);
-      clearTimeout(timer3);
-      clearTimeout(timer4);
+      cancelled = true;
     };
-  }, [isMounting, onEnterWorkspace]);
+  }, [isMounting, selected, onEnterWorkspace]);
 
   return (
     <div className="w-full max-w-6xl 2xl:max-w-7xl mx-auto h-full flex flex-col justify-center py-6 px-4 sm:px-6 animate-in fade-in duration-300">
@@ -294,6 +302,36 @@ export function StudentWelcomeHub({
                 );
               })}
             </div>
+
+            {mountError && (
+              <div className="w-full flex flex-col gap-3">
+                <div className="p-3 rounded-xl bg-[#ff453a]/10 border border-[#ff453a]/30 text-xs text-[#ff453a] text-left flex items-start gap-2">
+                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                  <span>{mountError}</span>
+                </div>
+                <div className="flex items-center justify-center gap-2">
+                  <button
+                    onClick={() => {
+                      setMountError(null);
+                      setIsMounting(false);
+                    }}
+                    className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs text-white font-semibold cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={() => {
+                      setMountError(null);
+                      setIsMounting(false);
+                      onEnterWorkspace();
+                    }}
+                    className="px-4 py-2 rounded-xl btn-apple-primary text-xs font-semibold cursor-pointer"
+                  >
+                    Open Workspace Anyway
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
