@@ -169,15 +169,15 @@ export function AIModelSettingsModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="w-full max-w-2xl bg-[#18181b] border border-white/15 rounded-3xl p-6 sm:p-7 shadow-2xl flex flex-col gap-6 max-h-[90vh] overflow-y-auto">
+      <div className="w-full max-w-2xl bg-[#18181b] border border-white/15 rounded-3xl p-4 sm:p-7 shadow-2xl flex flex-col gap-5 sm:gap-6 max-h-[90dvh] overflow-y-auto">
         {/* Header */}
-        <div className="flex items-center justify-between pb-4 border-b border-white/[0.08]">
-          <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-2xl bg-[#0071e3]/10 border border-[#0071e3]/20 flex items-center justify-center text-[#0071e3]">
+        <div className="flex items-start sm:items-center justify-between gap-3 pb-4 border-b border-white/[0.08]">
+          <div className="flex items-start sm:items-center gap-3 min-w-0">
+            <div className="h-10 w-10 rounded-2xl bg-[#0071e3]/10 border border-[#0071e3]/20 flex items-center justify-center text-[#0071e3] flex-shrink-0">
               <Zap className="h-5 w-5" />
             </div>
-            <div>
-              <h2 className="text-lg font-bold text-white tracking-tight flex items-center gap-2">
+            <div className="min-w-0">
+              <h2 className="text-base sm:text-lg font-bold text-white tracking-tight flex items-center gap-2">
                 AI Inference Engine &amp; Cloud Keys
               </h2>
               <p className="text-xs text-[#86868b]">
@@ -187,7 +187,7 @@ export function AIModelSettingsModal({
           </div>
           <button
             onClick={onClose}
-            className="h-8 w-8 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-[#86868b] hover:text-white transition-all cursor-pointer"
+            className="h-8 w-8 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-[#86868b] hover:text-white transition-all cursor-pointer flex-shrink-0"
           >
             <X className="h-4 w-4" />
           </button>
@@ -198,7 +198,7 @@ export function AIModelSettingsModal({
           <label className="text-xs font-semibold text-[#86868b] uppercase tracking-wider">
             Inference Execution Mode
           </label>
-          <div className="grid grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <button
               type="button"
               onClick={() => setActiveMode("hybrid")}
@@ -299,9 +299,9 @@ export function AIModelSettingsModal({
 
         {/* ─── API KEY INPUT SECTION ─── */}
         <div className="p-4 rounded-2xl bg-black/60 border border-white/[0.08] flex flex-col gap-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Key className="h-4 w-4 text-[#ff9f0a]" />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Key className="h-4 w-4 text-[#ff9f0a] flex-shrink-0" />
               <span className="text-xs font-semibold text-white">
                 {providerMeta.name} API Key
               </span>
@@ -313,7 +313,7 @@ export function AIModelSettingsModal({
               href={providerMeta.keyLink}
               target="_blank"
               rel="noreferrer"
-              className="text-[11px] text-[#0071e3] hover:underline flex items-center gap-1 font-medium"
+              className="text-[11px] text-[#0071e3] hover:underline flex items-center gap-1 font-medium whitespace-nowrap"
             >
               Get Free Key <ExternalLink className="h-3 w-3" />
             </a>
@@ -323,8 +323,8 @@ export function AIModelSettingsModal({
             {providerMeta.description}
           </p>
 
-          <div className="flex gap-2">
-            <div className="relative flex-1">
+          <div className="flex flex-col sm:flex-row gap-2">
+            <div className="relative flex-1 min-w-0">
               <input
                 type={showKey ? "text" : "password"}
                 value={apiKeyInput}
@@ -348,7 +348,7 @@ export function AIModelSettingsModal({
               type="button"
               onClick={handleValidateAndTest}
               disabled={isValidating || !apiKeyInput.trim()}
-              className="px-4 py-2.5 rounded-xl btn-apple-secondary text-xs font-medium cursor-pointer disabled:opacity-40 flex items-center gap-1.5"
+              className="px-4 py-2.5 rounded-xl btn-apple-secondary text-xs font-medium cursor-pointer disabled:opacity-40 flex items-center justify-center gap-1.5 whitespace-nowrap flex-shrink-0"
             >
               {isValidating ? (
                 <>
@@ -381,11 +381,11 @@ export function AIModelSettingsModal({
         </div>
 
         {/* Footer Actions */}
-        <div className="pt-3 border-t border-white/[0.08] flex items-center justify-between">
+        <div className="pt-3 border-t border-white/[0.08] flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
           <div className="text-[11px] text-[#86868b]">
             API keys are securely kept in local browser memory.
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center justify-end gap-3">
             <button
               type="button"
               onClick={onClose}

@@ -3,11 +3,12 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from typing import Optional, List
 import shutil
+import uuid
 import aiosqlite
 from pathlib import Path
 from app.config import settings
 from app.rag.packaging.manifest import SubjectManifest
-from app.rag.packaging.packager import SubjectPackager
+from app.rag.packaging.packager import SubjectPackager, validate_package_id
 from app.db.connection import init_subject_database
 from app.db.repository import SubjectRepository
 
@@ -17,8 +18,8 @@ router = APIRouter()
 class CreateSubjectRequest(BaseModel):
     package_id: str
     subject_name: str
-    academic_year: str = "2026-2027"
-    teacher_name: str = "Faculty / Instructor"
+    academic_year: Optional[str] = ""
+    teacher_name: Optional[str] = ""
     institution_name: Optional[str] = None
     units: Optional[List[str]] = None
 
@@ -50,7 +51,12 @@ async def list_active_subjects():
 @router.post("/create", summary="Create a new subject workspace (Teacher Mode)")
 async def create_subject_workspace(payload: CreateSubjectRequest):
     """Initializes a new subject workspace with SQLite schema and manifest."""
-    subject_dir = settings.SUBJECTS_DIR / payload.package_id
+    try:
+        safe_id = validate_package_id(payload.package_id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    subject_dir = settings.SUBJECTS_DIR / safe_id
     if subject_dir.exists():
         raise HTTPException(status_code=400, detail="Subject workspace already exists.")
 
@@ -67,11 +73,11 @@ async def create_subject_workspace(payload: CreateSubjectRequest):
 
     # Create initial manifest.json
     manifest = SubjectManifest(
-        package_id=payload.package_id,
+        package_id=safe_id,
         subject_name=payload.subject_name,
-        academic_year=payload.academic_year,
-        teacher_name=payload.teacher_name,
-        institution_name=payload.institution_name
+        academic_year=(payload.academic_year or "").strip(),
+        teacher_name=(payload.teacher_name or "").strip(),
+        institution_name=(payload.institution_name or "").strip() or None
     )
     manifest_path = subject_dir / "manifest.json"
     with open(manifest_path, "w", encoding="utf-8") as f:
@@ -79,7 +85,7 @@ async def create_subject_workspace(payload: CreateSubjectRequest):
 
     return {
         "status": "created",
-        "package_id": payload.package_id,
+        "package_id": safe_id,
         "manifest": manifest.model_dump(),
         "path": str(subject_dir)
     }
@@ -126,7 +132,7 @@ async def get_curriculum(package_id: str):
     units_map = {}
     for u in units:
         uid = u["id"]
-        cnt = chunk_counts.get(uid, 28)
+        cnt = chunk_counts.get(uid, 0)
         units_map[uid] = {
             **u,
             "chunks": cnt,
@@ -223,8 +229,8 @@ async def inspect_package(package_id: str):
     return {
         "package_id": package_id,
         "subject_name": manifest_data.get("subject_name", package_id.replace("-", " ").title()),
-        "academic_year": manifest_data.get("academic_year", "2026-2027"),
-        "author": manifest_data.get("teacher_name", "Curriculum Author"),
+        "academic_year": manifest_data.get("academic_year", ""),
+        "author": manifest_data.get("teacher_name", ""),
         "package_file": f"{package_id}-2026.rssh",
         "total_size_bytes": total_package_size,
         "manifest": manifest_data,
@@ -252,11 +258,12 @@ async def inspect_package(package_id: str):
 
 @router.post("/import", summary="Import a .rssh subject package")
 async def import_subject_package(file: UploadFile = File(...)):
-    """Unpacks a .rssh zip package into the sandbox subjects folder and registers it."""
-    if not (file.filename.endswith(".rssh") or file.filename.endswith(".zip")):
+    """Verifies and unpacks a .rssh zip package into the sandbox subjects folder and registers it."""
+    safe_name = Path(file.filename or "").name
+    if not (safe_name.lower().endswith(".rssh") or safe_name.lower().endswith(".zip")):
         raise HTTPException(status_code=400, detail="Only .rssh or .zip packages are supported.")
 
-    temp_path = settings.UPLOADS_DIR / file.filename
+    temp_path = settings.UPLOADS_DIR / f"import_{uuid.uuid4().hex}_{safe_name}"
     try:
         with open(temp_path, "wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
@@ -267,18 +274,21 @@ async def import_subject_package(file: UploadFile = File(...)):
             "subject": manifest.model_dump(),
             "path": str(target_dir)
         }
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to import package: {str(e)}")
     finally:
         if temp_path.exists():
-            temp_path.unlink()
+            temp_path.unlink(missing_ok=True)
 
 
 @router.post("/export/{package_id}", summary="Export a subject workspace as .rssh package")
 async def export_subject_package(package_id: str):
     """Bundles manifest.json, subject.db, and vectors directory into a downloadable .rssh package."""
     try:
-        output_file, manifest = await SubjectPackager.compile_package(package_id)
+        safe_id = validate_package_id(package_id)
+        output_file, manifest = await SubjectPackager.compile_package(safe_id)
         return {
             "status": "exported",
             "filename": output_file.name,
@@ -286,6 +296,8 @@ async def export_subject_package(package_id: str):
             "size_bytes": output_file.stat().st_size,
             "manifest": manifest.model_dump()
         }
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="Subject package not found.")
     except Exception as e:
@@ -295,30 +307,40 @@ async def export_subject_package(package_id: str):
 @router.get("/download/{package_id}", summary="Download compiled .rssh subject archive")
 async def download_subject_package(package_id: str):
     """Streams the compiled .rssh package archive as a downloadable attachment."""
-    subject_dir = settings.SUBJECTS_DIR / package_id
-    if not subject_dir.exists():
-        raise HTTPException(status_code=404, detail=f"Subject package '{package_id}' not found.")
+    try:
+        safe_id = validate_package_id(package_id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
-    output_path = settings.UPLOADS_DIR / f"{package_id}.rssh"
+    subject_dir = settings.SUBJECTS_DIR / safe_id
+    if not subject_dir.exists():
+        raise HTTPException(status_code=404, detail=f"Subject package '{safe_id}' not found.")
+
+    output_path = settings.UPLOADS_DIR / f"{safe_id}.rssh"
     if not output_path.exists():
         try:
-            output_path, _ = await SubjectPackager.compile_package(package_id)
+            output_path, _ = await SubjectPackager.compile_package(safe_id)
         except Exception as e:
             raise HTTPException(status_code=500, detail=f"Failed to compile .rssh package: {str(e)}")
 
     return FileResponse(
         path=str(output_path),
         media_type="application/octet-stream",
-        filename=f"{package_id}.rssh"
+        filename=f"{safe_id}.rssh"
     )
 
 
 @router.delete("/{package_id}", summary="Delete an imported subject workspace")
 async def delete_subject_workspace(package_id: str):
     """Deletes the extracted subject directory from local storage."""
-    subject_dir = settings.SUBJECTS_DIR / package_id
+    try:
+        safe_id = validate_package_id(package_id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    subject_dir = settings.SUBJECTS_DIR / safe_id
     if not subject_dir.exists():
         raise HTTPException(status_code=404, detail="Subject package not found.")
 
     shutil.rmtree(subject_dir)
-    return {"status": "deleted", "package_id": package_id}
+    return {"status": "deleted", "package_id": safe_id}

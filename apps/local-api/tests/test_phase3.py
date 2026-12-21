@@ -45,7 +45,7 @@ async def test_document_ingestion():
     with open(sample_file, "w", encoding="utf-8") as f:
         f.write(sample_text.strip())
 
-    pipeline = IngestionPipeline(subject_id=subject_id)
+    pipeline = IngestionPipeline(subject_id=subject_id, allow_hash_fallback=True)
     result = await pipeline.process_document(
         file_path=sample_file,
         doc_type="Textbook",

@@ -171,13 +171,13 @@ export function OnboardingStepper({
           {/* STEP 2: MODEL RECOMMENDATION & CLOUD AI */}
           <Step>
             <div className="flex flex-col gap-4">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                   <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">Step 2: Inference &amp; Models</h2>
                   <p className="text-xs sm:text-sm text-[#86868b]">Configure local 4-bit SLMs and optional Cloud Gemini acceleration</p>
                 </div>
                 {recommendation && (
-                  <span className="text-xs font-mono px-3 py-1 rounded-full bg-[#0071e3]/10 text-[#0071e3] border border-[#0071e3]/30">
+                  <span className="text-xs font-mono px-3 py-1 rounded-full bg-[#0071e3]/10 text-[#0071e3] border border-[#0071e3]/30 self-start sm:self-auto flex-shrink-0">
                     {recommendation.speed_rating}
                   </span>
                 )}
@@ -185,34 +185,34 @@ export function OnboardingStepper({
 
               {/* Gemini Key Input */}
               <div className="p-4 rounded-2xl bg-black/60 border border-white/[0.08] flex flex-col gap-2.5 shadow-sm">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <label className="text-xs sm:text-sm font-semibold text-white flex items-center gap-1.5">
-                    <Key className="h-4 w-4 text-[#0071e3]" />
+                    <Key className="h-4 w-4 text-[#0071e3] flex-shrink-0" />
                     Optional Google Gemini API Key
                   </label>
                   <a
                     href="https://aistudio.google.com/apikey"
                     target="_blank"
                     rel="noreferrer"
-                    className="text-xs text-[#0071e3] hover:underline flex items-center gap-1"
+                    className="text-xs text-[#0071e3] hover:underline flex items-center gap-1 whitespace-nowrap"
                   >
                     <span>Get Key</span>
                     <ExternalLink className="h-3 w-3" />
                   </a>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-col sm:flex-row gap-2">
                   <input
                     type="password"
                     value={geminiApiKey}
                     onChange={(e) => setGeminiApiKey(e.target.value)}
                     placeholder="AIzaSy..."
-                    className="flex-1 px-4 py-2 rounded-xl bg-[#161618] border border-white/10 text-xs sm:text-sm text-white placeholder-[#86868b] outline-none focus:border-[#0071e3]"
+                    className="flex-1 min-w-0 px-4 py-2 rounded-xl bg-[#161618] border border-white/10 text-xs sm:text-sm text-white placeholder-[#86868b] outline-none focus:border-[#0071e3]"
                   />
                   <button
                     type="button"
                     onClick={onAnalyzeGemini}
                     disabled={isRecommending || !geminiApiKey.trim()}
-                    className="px-4 py-2 rounded-xl bg-[#0071e3] hover:bg-[#0077ed] disabled:opacity-50 text-xs font-semibold text-white transition-all cursor-pointer"
+                    className="px-4 py-2 rounded-xl bg-[#0071e3] hover:bg-[#0077ed] disabled:opacity-50 text-xs font-semibold text-white transition-all cursor-pointer whitespace-nowrap flex-shrink-0"
                   >
                     {isRecommending ? "Testing..." : "Apply Key"}
                   </button>

@@ -1,24 +1,29 @@
-AXIOM PLATFORM - REMAINING WORK & RESPONSIVENESS AUDIT
-Date: 2026-12-09
+AXIOM PLATFORM - REMAINING WORK & PHASE AUDIT
+Updated: 2026-12-21 (HEAD: 459bf84)
 Repository: d:\BE-Project
 ================================================================================
 
 SUMMARY
 -------
-While REMAINING_PHASES_ROADMAP.md marks Phases 7 through 13 as completed, code
-inspection of apps/web, apps/local-api, apps/desktop, and packages/* shows
-several broken integrations, missing file-format extractors, static/hardcoded
-AI generators, incomplete Electron production packaging, unused shared monorepo
-packages, and mobile/tablet responsiveness issues in the main workspace shell.
+Parts 1, 2, 3, 4 (working tree), 5 items 2-5 (working tree), and 6 (working
+tree), the ERP zero-mock purge (577f3a7), and the CSS stacking / overlap fixes
+(459bf84) are completed. This updated audit records everything still remaining
+across real .rssh course content compilation, real authentication & Supabase
+ERP backend, production assets/installer builds, and automated tests.
 
 Verification Status as of 2026-12-21:
 - apps/web ESLint (`npm run lint --workspace=apps/web`): Passing
 - apps/web TypeScript (`npx tsc -p apps/web/tsconfig.json --noEmit`): Passing
-- apps/local-api Phase 4 & Phase 5 verification: Passing (`test_phase4.py`, `test_phase5.py`)
+- apps/desktop JS syntax (`node --check main.js`, `preload.js`): Passing
+- apps/local-api tests: Passing (`test_phase2.py`, `test_phase3.py`,
+  `test_phase4.py` [re-run after Part 6], `test_phase5.py`,
+  `test_phase5_rssh_integrity.py` [re-run after Part 6])
+- Production build (`apps/web/dist`) & Electron installer: NOT rebuilt yet
+  (pending explicit permission per AGENTS.md)
 
 
 ================================================================================
-PART 1: CRITICAL BUGS & BROKEN INTEGRATIONS [COMPLETED]
+PART 1: CRITICAL BUGS & BROKEN INTEGRATIONS [COMPLETED - 4ddad6f]
 ================================================================================
 
 1. [DONE] Exam Blueprint Field Mismatch & Marks/Weights Ignored
@@ -26,13 +31,13 @@ PART 1: CRITICAL BUGS & BROKEN INTEGRATIONS [COMPLETED]
      question fields (`question_number`, `question_text`, `bloom_level`,
      `unit_ref`, optional `or_option`), dynamically scale section counts to
      match `total_marks`, allocate questions proportionally by `blooms_weights`,
-     and remain backward-compatible in `export_docx` / `_format_as_markdown`.
-   - Updated `ExamSection` in `apps/web/src/lib/api.ts` and question + OR choice
-     rendering in `apps/web/src/components/teacher/TeacherWorkspace.tsx`.
+     and stay backward-compatible in `export_docx` / `_format_as_markdown`.
+   - Updated `ExamSection` in `apps/web/src/lib/api.ts` and rendering in
+     `apps/web/src/components/teacher/TeacherWorkspace.tsx`.
 
 2. [DONE] Broken `.rssh` Download Link in Package Inspector Modal
    - Updated `apps/web/src/components/modals/RSSHPackageViewerModal.tsx` to
-     point the download link to `GET ${API_BASE_URL}/packages/download/${slug}`.
+     point to `GET ${API_BASE_URL}/packages/download/${slug}`.
 
 3. [DONE] `.docx` and `.pptx` Document Ingestion Missing
    - Implemented `_extract_from_docx` (`python-docx`) and `_extract_from_pptx`
@@ -43,182 +48,300 @@ PART 1: CRITICAL BUGS & BROKEN INTEGRATIONS [COMPLETED]
      `apps/local-api/app/api/v1/endpoints/teacher.py`.
 
 5. [DONE] Vector Embedding Dimension Mismatch (384 vs 1536)
-   - Updated `inspect_package` in
-     `apps/local-api/app/api/v1/endpoints/packages.py` to read
-     `manifest_data.get("embedding_dimension", 384)`.
+   - Updated `inspect_package` in `apps/local-api/app/api/v1/endpoints/packages.py`
+     to read `manifest_data.get("embedding_dimension", 384)`.
    - Updated `RSSHPackageViewerModal.tsx` and `StudentWelcomeHub.tsx` to use
-     384 dimensions cleanly.
+     384 dimensions.
 
 
 ================================================================================
-PART 2: STATIC / MOCKED LOGIC STILL REMAINING [COMPLETED 2026-12-21]
+PART 2: STATIC / MOCKED LOGIC & ZERO-MOCK PURGE [COMPLETED - a4b29c9, 577f3a7]
 ================================================================================
 
-1. [DONE] Hardcoded Student & Teacher AI Generators (Now Dynamically Grounded)
-   - Added shared `apps/local-api/app/ai/llm_client.py` supporting Cloud AI
-     providers (Gemini, OpenAI, Anthropic, Groq, DeepSeek, OpenRouter) and
-     local Ollama (`/api/chat` with `format: "json"`), returning `None` cleanly
-     when unreachable.
-   - Updated `apps/local-api/app/ai/student/quiz_generator.py`,
-     `apps/local-api/app/ai/teacher/pyq_analyzer.py`,
-     `apps/local-api/app/ai/teacher/slide_generator.py`, and
-     `apps/local-api/app/ai/student/teach_back.py` to generate dynamically from
-     retrieved chunks, SQLite units/chapters/PYQs, and LLM inference with
-     subject-aware fallbacks (zero hardcoded Machine Learning outputs).
-   - Refactored `apps/local-api/app/api/v1/endpoints/teacher.py`
-     (`analyze_curriculum_document`) to reuse `generate_json_completion` and
-     forward optional cloud config to slide generation.
-   - Forwarded optional cloud config through
-     `apps/local-api/app/api/v1/endpoints/student.py` (`quizzes/generate`) and
-     `apps/web/src/app/page.tsx` + `apps/web/src/lib/api.ts`.
+1. [DONE] Hardcoded Student & Teacher AI Generators Replaced With Grounded Logic
+   - Added shared `apps/local-api/app/ai/llm_client.py` (Cloud providers + local
+     Ollama JSON chat).
+   - Updated `quiz_generator.py`, `pyq_analyzer.py`, `slide_generator.py`, and
+     `teach_back.py` to generate dynamically from retrieved chunks/SQLite data.
+   - Refactored `teacher.py` (`analyze_curriculum_document`) and forwarded
+     optional cloud config through `student.py`, `page.tsx`, and `api.ts`.
 
 2. [DONE] Client-Side `setTimeout` Simulations & Dummy Downloads Removed
-   - `apps/web/src/components/DownloadScreen.tsx`: Replaced dummy plain-text
-     Blob disguised as `Axiom-Setup-1.0.0.exe` with a real HEAD artifact check
-     and honest build-command guidance (`npm run package:desktop`) when no
-     compiled installer binary is hosted.
-   - `apps/web/src/app/page.tsx`: Replaced nested `setTimeout` diagnostics in
-     `handleAuthSuccess` with awaited `fetchSystemDiagnostics()` and
-     `requestModelRecommendation()` calls; replaced mock chat response and mock
-     A+ teach-back fallback with honest backend-unreachable messages.
-   - `apps/web/src/components/student/StudentWelcomeHub.tsx`: Replaced timed
-     `setTimeout` `.rssh` mounting stages with real `inspectRSSHPackage()` and
-     `fetchCurriculum()` verification checks and retry/error handling.
+   - `DownloadScreen.tsx`: Replaced dummy `.exe` Blob with real artifact HEAD
+     check and honest build-command guidance.
+   - `page.tsx`: Replaced nested `setTimeout` diagnostics and fake chat / A+
+     teach-back fallbacks with live calls and honest offline errors.
+   - `StudentWelcomeHub.tsx`: Replaced timed `.rssh` mounting stages with real
+     `inspectRSSHPackage()` and `fetchCurriculum()` verification checks.
 
-3. [DONE] ERP Exam Marks Persistence Wired
-   - Added `ErpApi.getExamMarks(examId)` and `ErpApi.saveExamMarks(examId, ...)`
-     in `apps/web/src/erp/supabase.ts` (persisted to `localStorage` and
-     Supabase `exam_marks`).
-   - Updated `apps/web/src/erp/components/ExamGradeCenter.tsx` to load saved
-     marks per exam and persist edits on save instead of resetting on reload.
+3. [DONE] ERP Exam Marks Persistence Wired & Legacy Mock Data Purged
+   - Added `ErpApi.getExamMarks` / `saveExamMarks` in `apps/web/src/erp/supabase.ts`.
+   - Emptied `INITIAL_ERP_DATA` in `apps/web/src/erp/types.ts`.
+   - Bumped ERP local storage key to `axiom_erp_local_db_v2` with one-time
+     migration purging `v1` and stripping legacy seeded IDs.
+   - Removed fake stats, notices, events, and hardcoded form fallbacks across
+     `AdminDashboard`, `AcademicManager`, `AttendanceTracker`, `ExamGradeCenter`,
+     `StudentDirectory`, `TeacherDirectory`, `TimetablePlanner`,
+     `NoticeBoardView`, and `CalendarEventsView`.
+   - Disabled staggered popup animation on the 3 workspace cards in
+     `RoleSelectionScreen.tsx`.
 
-4. [DONE] Deprecated Flashcards Leftover Removed & StudyPlanner Extracted
-   - Extracted subject-aware `StudyPlanner` into
-     `apps/local-api/app/ai/student/study_planner.py` (reads actual SQLite
-     units/chapters per `subject_id`).
-   - Removed `apps/local-api/app/ai/student/flashcard_generator.py`,
-     `POST /api/v1/student/flashcards/generate` in `student.py`, and unused
-     `generateFlashcardDeck` in `apps/web/src/lib/api.ts`.
-   - Updated `apps/web/src/components/student/StudentWorkspace.tsx` to load
-     study plans dynamically for the active `subjectId` and display real errors.
-   - Updated `apps/local-api/tests/test_phase5.py` to test `StudyPlanner` and
-     assert `/student/flashcards/generate` returns 404.
+4. [DONE] Deprecated Flashcards Removed & StudyPlanner Extracted
+   - Extracted `apps/local-api/app/ai/student/study_planner.py`.
+   - Removed `flashcard_generator.py`, `/student/flashcards/generate`, and
+     `generateFlashcardDeck`.
+   - Updated `test_phase5.py` to cover `StudyPlanner` and verify 404 for flashcards.
 
 
 ================================================================================
-PART 3: DESKTOP PACKAGING, MONOREPO & RULES COMPLIANCE [COMPLETED 2026-12-21]
+PART 3: DESKTOP PACKAGING, MONOREPO & OVERLAP FIXES [COMPLETED - a4b29c9, 459bf84]
 ================================================================================
 
-1. [DONE] Electron Desktop Packaging (`apps/desktop`) Complete
-   - Generated genuine multi-resolution icon assets in `apps/desktop/assets/`
-     from Axiom's 3D brand artwork: `icon.png` (512x512 RGBA PNG), `icon.ico`
-     and `rssh-file.ico` (16x16 through 256x256 RGBA ICO).
-   - Fixed `apps/desktop/src/main.js` to resolve `projectRoot` to the monorepo
-     root (was one level too shallow), load the real bundled
-     `apps/web/dist/index.html` via `mainWindow.loadFile(...)` in production
-     (checking `process.resourcesPath/web-dist/index.html` and workspace
-     `apps/web/dist/index.html`), and show an honest dark-glass error page if
-     neither a bundle nor Vite dev server is available (no FastAPI JSON root
-     fallback).
-   - Fixed `apps/desktop/src/daemon.js` uvicorn invocation (`--app-dir .` when
-     `cwd` is `apps/local-api`) and added `resourcesPath` fallback.
-   - Added `extraResources` (`../web/dist` -> `web-dist`) in
-     `apps/desktop/package.json` and `base: "./"` in `apps/web/vite.config.ts`
-     so compiled assets resolve correctly under `file://` in Electron.
-   - Removed emoji icons from `apps/desktop/README.md`.
+1. [DONE] Electron Desktop Shell & Icon Assets (`apps/desktop`)
+   - Generated valid multi-resolution assets: `icon.png`, `icon.ico`, `rssh-file.ico`.
+   - Fixed `main.js` `projectRoot` and production `loadFile(...)` loading.
+   - Fixed `daemon.js` uvicorn `--app-dir .` and `resourcesPath` fallback.
+   - Added `extraResources` (`../web/dist` -> `web-dist`) in `apps/desktop/package.json`
+     and `base: "./"` in `apps/web/vite.config.ts`.
+   - Removed emojis from `apps/desktop/README.md` and `apps/local-api/app/main.py`.
 
 2. [DONE] Shared Monorepo Packages Wired Into `apps/web`
-   - Added `@axiom/common` and `@axiom/ui` workspace dependencies in
-     `apps/web/package.json`, path mappings in `apps/web/tsconfig.json`, and
-     resolve aliases in `apps/web/vite.config.ts`.
-   - Aligned `OllamaDiagnostics` / `SystemDiagnostics` in
-     `packages/common/src/types/system.ts` with the live backend schema.
-   - Re-exported shared types from `@axiom/common` in `apps/web/src/lib/api.ts`
-     (removing duplicated local definitions), and wired `@axiom/common` +
-     `@axiom/ui` into `SpecsModal.tsx` (also removing leftover hardcoded
-     hardware fallback specs) and `AIModelSettingsModal.tsx`.
+   - Wired `@axiom/common` and `@axiom/ui` in `apps/web/package.json`,
+     `tsconfig.json`, `vite.config.ts`, `api.ts`, `SpecsModal.tsx`, and
+     `AIModelSettingsModal.tsx`.
 
-3. [DONE] Backend Console Emoji Log
-   - Removed emoji characters from startup/shutdown console logs in
-     `apps/local-api/app/main.py` during the zero-mock cleanup.
+3. [DONE] CSS Stacking & Overlap Fixes (459bf84)
+   - Fixed z-index hierarchy across `WorkspaceHeader` (`z-40`), `WorkspaceSidebar`
+     toggle (`z-20`), `AppleSelect` (`z-30` open / `z-0` closed, `align` prop,
+     viewport max-width), and ERP filter bars (`z-10`).
+   - Removed duplicate scroll/padding wrapper in `AdminWorkspace.tsx`.
+   - Fixed tablet/narrow header wrapping in `RoleSelectionScreen.tsx`,
+     `ArchitectureScreen.tsx`, `DownloadScreen.tsx`, and `TeacherWorkspace.tsx`
+     Document Upload header.
 
 
 ================================================================================
-PART 4: RESPONSIVENESS ISSUES (MOBILE & TABLET AUDIT)
+PART 4: RESPONSIVENESS ISSUES (MOBILE & TABLET) [COMPLETED - WORKING TREE]
 ================================================================================
 
-Summary:
-Onboarding and landing screens (`WelcomeScreen`, `RoleSelectionScreen`,
-`AuthScreen`, `SystemCheckScreen`, `ModelRecommendationScreen`) have recent
-mobile responsiveness fixes (`min-h-[100dvh]`, `overflow-x-hidden`, responsive
-grids). However, the main workspace shell and several workspace tabs/modals are
-NOT responsive on mobile or narrow viewports (< 768px).
+Already Fixed in 459bf84:
+- [DONE] `WorkspaceHeader.tsx`: `min-w-0`/truncate on breadcrumbs and responsive
+  dropdown widths (`w-[min(24rem,calc(100vw-2rem))]` / `w-[min(20rem,calc(100vw-2rem))]`).
+- [DONE] `TeacherWorkspace.tsx`: Added `flex-wrap gap-3` on Document Upload header.
+- [DONE] `RoleSelectionScreen.tsx`, `ArchitectureScreen.tsx`, `DownloadScreen.tsx`:
+  Header spacing/truncation/button `shrink-0`.
 
-1. Workspace Sidebar Blocks Mobile Screens (CRITICAL)
-   - File: `apps/web/src/components/workspace/WorkspaceSidebar.tsx` (lines 103-106)
-   - Issue: Always renders inline as `w-72 sm:w-80` (288px wide on mobile) with
-     `isCollapsed` defaulting to `false`. On a 375px phone, 288px is consumed by
-     the sidebar, leaving only 87px for `<main>`.
-   - Fix needed: Convert sidebar into a slide-over mobile drawer below `md:`
-     with a hamburger toggle in `WorkspaceHeader` (and keep inline collapsible
-     sidebar on `md:flex`).
+Completed in Current Working Tree:
+1. [DONE] Workspace Sidebar Mobile Slide-Over Drawer
+   - `WorkspaceSidebar.tsx`, `WorkspaceHeader.tsx`, `page.tsx`:
+     Converted sidebar below `md:` to a fixed slide-over drawer (`z-50`, backdrop
+     `z-[45]`) with mobile close button, Escape-key close, auto-close on nav/action
+     click, and always-expanded drawer layout, while preserving the inline
+     collapsible sidebar on `md:`. Added mobile `<Menu />` button, `min-w-0` on
+     `<main>`, and responsive mobile breadcrumb/dropdown layout in
+     `WorkspaceHeader.tsx`.
 
-2. Workspace Header & Dropdown Overflow (CRITICAL)
-   - File: `apps/web/src/components/workspace/WorkspaceHeader.tsx` (lines 87-196)
-   - Issue:
-     * Single-row `flex items-center justify-between` breadcrumb + `Workspace Menu`
-       lacks `min-w-0` and responsive collapsing/truncation on narrow screens.
-     * Unit dropdown uses fixed `w-96` (384px, wider than 375px phones) and
-       Workspace Menu uses fixed `w-80` (320px) without `max-w-[calc(100vw-2rem)]`.
-   - Fix needed: Add mobile sidebar menu button, allow breadcrumb truncation,
-     constrain dropdown widths (`w-[calc(100vw-2rem)] sm:w-96` / `sm:w-80`).
+2. [DONE] Viewport Height & Width Units
+   - `apps/web/index.html` and `apps/web/src/app/page.tsx`:
+     Replaced `w-screen` / `h-screen` with `w-full` / `h-[100dvh]`.
 
-3. Viewport Height & Width Units
-   - Files: `apps/web/index.html` (line 19), `apps/web/src/app/page.tsx` (line 790)
-   - Issue: Uses `w-screen` and `h-screen` instead of `w-full` and `h-[100dvh]`,
-     which can clip bottom content behind mobile browser toolbars and cause
-     horizontal overflow when scrollbars are present.
+3. [DONE] Unwrapped / Clipped Modals on Mobile
+   - `RSSHPackageViewerModal.tsx`: Responsive padding (`p-4 sm:p-7`), wrapping
+     header/footer, `max-h-[90dvh]`, and horizontally scrollable 4-tab bar with
+     `whitespace-nowrap` tabs (`sm:flex-1`).
+   - `AIModelSettingsModal.tsx`: Responsive padding/header/footer,
+     `grid-cols-1 sm:grid-cols-3` mode selector, `max-h-[90dvh]`, and stacked
+     API key input + Test Key row on mobile.
 
-4. Unwrapped / Clipped Modals on Mobile
-   - `apps/web/src/components/modals/RSSHPackageViewerModal.tsx` (line 176):
-     4-tab bar lacks `overflow-x-auto` or `flex-wrap`, causing tabs to squash
-     or overflow on phones.
-   - `apps/web/src/components/modals/AIModelSettingsModal.tsx` (lines 201, 326):
-     Execution mode selector uses `grid-cols-3` without `grid-cols-1 sm:grid-cols-3`,
-     and the API key input + "Test Key" button row lacks mobile stacking.
+4. [DONE] Student Workspace Responsiveness Gaps
+   - `StudentWorkspace.tsx`: Added `overflow-x-auto` wrapper (`min-w-[540px]`) on
+     PYQ table, `flex-col sm:flex-row` on Study Planner day rows, `flex-wrap`
+     on chat message footer/quiz headers/grade actions, `min-w-0` on chat
+     bubbles, and mobile-friendly card padding (`p-5 sm:p-8`).
 
-5. Student Workspace Responsiveness Gaps
-   - File: `apps/web/src/components/student/StudentWorkspace.tsx`
-   - Line 880-882 (PYQ Tab): `<table className="w-full ...">` sits inside
-     `overflow-hidden` without `overflow-x-auto`, clipping columns on mobile.
-   - Line 1021 (Study Planner Tab): Day row uses `flex items-center justify-between`
-     without `flex-col sm:flex-row`, cramping focus text + badges on phones.
-   - Line 406 (Chat Tab): Message footer ("Grounded in" sources + Copy button)
-     lacks `flex-wrap gap-2`.
+5. [DONE] Teacher Workspace & Welcome Hub Responsiveness Gaps
+   - `TeacherWorkspace.tsx`: `grid-cols-1 sm:grid-cols-2` Bloom sliders,
+     `flex-col sm:flex-row` Exam and Slides headers, `grid-cols-1 sm:grid-cols-3`
+     upload metrics, `min-h-full` Export view, and responsive card padding.
+   - `StudentWelcomeHub.tsx` & `TeacherWelcomeHub.tsx`: Replaced `h-full
+     justify-center` with `min-h-full justify-start sm:justify-center`, added
+     wrapping on Student hub headers/cards, updated Teacher quick subject picker
+     and create modal inputs to `grid-cols-1 sm:grid-cols-2`, and added
+     `max-h-[90dvh] overflow-y-auto` on the create modal.
 
-6. Teacher Workspace & Welcome Hub Responsiveness Gaps
-   - `apps/web/src/components/teacher/TeacherWorkspace.tsx`:
-     * Document Upload header (line 371) with `AppleSelect` + `w-36` input lacks
-       `flex-col sm:flex-row` / `flex-wrap`.
-     * Bloom sliders grid (line 596) uses `grid-cols-2` instead of `grid-cols-1 sm:grid-cols-2`.
-     * Exam header (line 684) and Slides header (line 804) lack `flex-col sm:flex-row`.
-   - `apps/web/src/components/student/StudentWelcomeHub.tsx` (line 141) and
-     `apps/web/src/components/teacher/TeacherWelcomeHub.tsx` (line 103):
-     * Both use `h-full flex flex-col justify-center` inside an `overflow-y-auto`
-       parent; when content exceeds viewport height on phones/short laptops, the
-       top header clips above the scroll area. Should use `min-h-full` with
-       `my-auto` on inner content or `justify-start sm:justify-center`.
-     * `StudentWelcomeHub.tsx` (line 154) header row lacks `flex-wrap`.
-     * `TeacherWelcomeHub.tsx` (lines 176, 238) uses `grid-cols-2` without
-       `grid-cols-1 sm:grid-cols-2`.
+6. [DONE] Onboarding & Stepper Resize Gaps
+   - `OnboardingStepper.tsx`: Stacked Step 2 header and Gemini API key input
+     row on mobile (`flex-col sm:flex-row`).
+   - `Stepper.tsx`: Added `ResizeObserver` (with window resize fallback) in
+     `SlideTransition` and passed `setParentHeight` directly to keep height in
+     sync on resize and content changes.
 
-7. Minor Header/Footer & Resize Gaps on Onboarding Screens
-   - `apps/web/src/components/ArchitectureScreen.tsx` (lines 69, 548) and
-     `apps/web/src/components/DownloadScreen.tsx` (lines 50, 223):
-     3-item top headers and bottom footers can cramp on very narrow phones
-     (< 400px); headers/footers should wrap or simplify brand label on `xs`.
-   - `apps/web/src/components/OnboardingStepper.tsx` (lines 174, 203):
-     Step 2 header and Gemini input row lack `flex-col sm:flex-row` on mobile.
-   - `apps/web/src/components/Stepper.tsx` (lines 210-212):
-     `SlideTransition` measures height only on `[children, onHeightReady]`, so
-     resizing the window on a step can leave the animated container height stale.
+
+================================================================================
+PART 5: .RSSH CONTENT CONVERSION, INTEGRITY & PIPELINE [PARTIALLY COMPLETE - ITEM 1 OPEN]
+================================================================================
+
+1. [OPEN - CONTENT NEEDED] Zero Real `.rssh` Subject Packages Built Yet
+   - No real university `.rssh` archives exist yet in the repository or local
+     runtime store (no real syllabus PDFs/textbooks provided in workspace).
+   - Once source folders are collected and Ollama has `all-minilm` pulled, run
+     `scripts/build_rssh.py` to compile and verify each subject archive.
+
+2. [DONE] CLI / Batch Conversion Script for Building `.rssh` Archives
+   - Added `scripts/build_rssh.py`: recursively ingests PDF/DOCX/PPTX/TXT/MD,
+     auto-infers doc type & `Unit N` from folder names, seeds optional
+     `--units-json` / `--pyqs-json`, builds isolated temp workspace by default
+     (or installs with `--install --overwrite`), refuses hash fallback unless
+     `--allow-hash-fallback` is passed, and verifies output with `--verify`.
+
+3. [DONE] SHA-256 Checksums, Vector Check & Zip-Slip Protection
+   - Updated `apps/local-api/app/rag/packaging/manifest.py` (`checksums`,
+     `embedding_provider`, aligned `embedding_model` default, UTC timestamps).
+   - Hardened `apps/local-api/app/rag/packaging/packager.py`: `validate_package_id`,
+     SHA-256 digests for `subject.db` and all `vectors/*` files, strict missing
+     / tampered / extra-file rejection, Zip-Slip path traversal & symlink checks,
+     SQLite header + `PRAGMA quick_check`, LanceDB `chunks.lance` row count
+     verification, and staging-dir atomic swap in `unpack_package()`.
+   - Hardened `packages.py` and `documents.py` (`validate_package_id`, safe
+     upload filename stripping, UUID temp import filename, HTTP 400 on invalid
+     archives, HTTP 503 on `EmbeddingUnavailableError`).
+
+4. [DONE] Electron Double-Click `.rssh` Handler Now Imports Package End-to-End
+   - `apps/desktop/src/main.js` & `preload.js`: Added allowlist-gated
+     `rssh:import-file` IPC handler that streams only OS-opened or dialog-picked
+     `.rssh`/`.zip` files via multipart `POST` to local `/packages/import`.
+   - `apps/web/src/app/page.tsx`: Replaced placeholder `onMountRSSHPackage`
+     handler with real `importRSSHFile()` call using returned manifest stats
+     and honest error messaging on failure.
+
+5. [DONE] Embedding Model Alignment & Explicit Hash Fallback Opt-In
+   - Aligned `manifest.py`, `config.py`, and `apps/local-api/app/ai/embeddings.py`
+     on `settings.DEFAULT_EMBEDDING_MODEL` (`all-minilm`).
+   - Added `EmbeddingUnavailableError` and `ALLOW_HASH_EMBEDDING_FALLBACK`
+     (`AXIOM_ALLOW_HASH_FALLBACK=1` opt-in). Ingestion fails fast before
+     mutating SQLite when Ollama is unreachable; `HybridRetriever` logs a warning
+     and falls back to FTS5-only rather than mixing hash vectors; `manifest.json`
+     records actual `embedding_model` and `embedding_provider`.
+   - Updated `uploadDocument` in `apps/web/src/lib/api.ts` to surface backend
+     error details and added `embedding_provider`/`embedding_warning` + `stats`
+     types.
+
+
+================================================================================
+PART 6: REMAINING HARDCODED / FAKE FALLBACK STRAGGLERS [COMPLETED - WORKING TREE]
+================================================================================
+
+1. [DONE] `apps/web/src/app/page.tsx`
+   - Removed fabricated welcome assistant `sources`
+     (`Prescribed_Curriculum.pdf`, `${subject}_Textbook.pdf`, `${slug}-2026.rssh`)
+     and `confidence: 99` before any real document exists or query runs.
+   - Updated both `fetchActiveSubjects()` mappings (and aligned Electron IPC
+     `onMountRSSHPackage` `code` casing) to read nested `s.stats.*` (`units_count`,
+     `documents_count`, `chunks_count`, defaulting to `0`) and
+     `s.package_id.toUpperCase()` instead of synthetic `CS-${401 + idx}` / `4` /
+     `10` / `140`.
+
+2. [DONE] Package Import & Subject Creation Fallbacks
+   - `apps/web/src/components/modals/SubjectModal.tsx` &
+     `apps/web/src/components/student/StudentWelcomeHub.tsx`: Removed random
+     `CS-${Math.random()}` codes and `4`/`12`/`140` fallbacks; mapped from
+     `manifest.package_id` and `manifest.stats.*` (`?? 0`).
+   - `apps/web/src/components/teacher/TeacherWelcomeHub.tsx`: Removed random
+     `CS-${Math.random()}` code, hardcoded `"Unit i: Module i"`, `"2026-2027"`,
+     `"Faculty / Instructor"`, and `-2026.rssh` preview. Added optional Course
+     Code (deterministic `packageId.toUpperCase()` fallback), Academic Year,
+     Instructor Name, Institution / Department, and Initial Syllabus Units
+     (one per line) fields, plus empty-slug validation.
+   - `apps/local-api/app/rag/packaging/manifest.py`,
+     `apps/local-api/app/api/v1/endpoints/packages.py`, and
+     `apps/web/src/components/modals/RSSHPackageViewerModal.tsx`: Changed
+     default `academic_year` and `teacher_name` to `""` (displayed as
+     `"Unspecified"` in the modal when empty) and fixed `get_curriculum`
+     chunk-count fallback from `28` to `0`.
+
+3. [DONE] Hardcoded Hardware Spec Fallbacks
+   - `apps/web/src/components/workspace/WorkspaceSidebar.tsx`: Replaced `|| 16`
+     GB RAM and `|| 12` Core fallbacks with `"Hardware Unknown"` /
+     `"Specs (Hardware Unknown)"` when unavailable.
+   - `apps/web/src/components/ModelRecommendationScreen.tsx`: Replaced `|| 16`
+     GB RAM and `|| 12` Core fallbacks with `"Unavailable"` when unavailable.
+
+4. [DONE] `apps/local-api/app/ai/teacher/exam_builder.py` & `teacher.py`
+   - Removed hardcoded `"DEPARTMENT OF COMPUTER SCIENCE & ENGINEERING"`,
+     `"UNIVERSITY FACULTY OF ENGINEERING"`, and `"2026-2027"` fallbacks;
+     `.docx` export omits empty institution and academic year lines.
+   - Removed synthesizing 4 generic unit headings when SQLite has 0 units
+     (raises `ValueError` for 0 units or unmatched `units_included`);
+     `apps/local-api/app/api/v1/endpoints/teacher.py` maps `ValueError` to
+     HTTP `400`, and `apps/web/src/lib/api.ts` surfaces backend `detail` errors
+     for `generateExamPaper` and `createSubjectWorkspace`.
+
+
+================================================================================
+PART 7: AUTHENTICATION, SECURITY & REAL ERP BACKEND [OPEN]
+================================================================================
+
+1. [OPEN] Client-Side Simulated Login in `AuthScreen.tsx`
+   - Lines 127-148: Submit runs a 500ms `setTimeout()` and saves the user object
+     directly in `localStorage` (`axiom_authenticated_user`) with zero password
+     verification or backend session. Needs real auth (local SQLite hashed-user
+     auth for offline mode and/or Supabase Auth when online).
+
+2. [OPEN] Supabase ERP Schema, Migrations, RLS & Environment Config Missing
+   - No `.sql` schema/migration files, Row Level Security (RLS) policies, or
+     `.env.example` exist in the repository.
+   - Without `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`, the ERP portal
+     only stores data in a single browser's `localStorage`.
+
+3. [OPEN] Backend Production Hardening
+   - `apps/local-api/app/config.py`: `DEBUG: bool = True` by default.
+   - Add packaged Electron origin / configurable CORS origins if needed under
+     `file://` and add explicit local session/token protection on mutating routes.
+
+
+================================================================================
+PART 8: BUILD, ASSETS, DESKTOP INSTALLER, TESTS & REPO HYGIENE [OPEN]
+================================================================================
+
+1. [OPEN] Rebuild Stale Frontend Bundle (`apps/web/dist`)
+   - Current `apps/web/dist/index.html` still references `/assets/...` (not
+     `./assets/...` for Electron `file://`), uses `w-screen`, and its compiled
+     JS still contains old purged fake ERP strings.
+   - Requires explicit permission before running `npm run build --workspace=apps/web`.
+
+2. [OPEN] Regenerate Invalid Web Favicons
+   - `apps/web/public/favicon.ico` and `apps/web/public/favicon.png` currently
+     contain raw JPEG bytes (`FF D8 FF E0`), not valid ICO/PNG headers. Regenerate
+     real ICO/PNG files (e.g., from `apps/desktop/assets/icon.ico` & `icon.png`).
+
+3. [OPEN] Build & Smoke-Test Windows Desktop Installer (`apps/desktop`)
+   - Package `Axiom-Setup-1.0.0.exe` and portable zip via `npm run package:desktop`
+     (only when explicitly approved).
+   - Run full Windows smoke test: launch app, verify silent FastAPI daemon start,
+     verify offline `file://` UI load, verify `.rssh` double-click file
+     association and end-to-end import into `apps/local-api`.
+   - Host compiled installer (e.g., GitHub Releases) so `DownloadScreen.tsx`
+     provides a working direct download.
+
+4. [OPEN] Local Ollama Model Setup & First-Run Experience
+   - Document and optionally automate checking/pulling required local models
+     (`all-minilm` for embeddings + RAM-appropriate chat model like
+     `qwen2.5-coder:7b`).
+
+5. [OPEN] Automated Testing & CI
+   - `apps/local-api`: `.rssh` SHA-256 verification, zip-slip rejection,
+     DOCX/PPTX extraction, embedding alignment/opt-in fallback, and
+     `scripts/build_rssh.py` CLI round-trip are covered in
+     `tests/test_phase5_rssh_integrity.py`; `exam_builder` empty-unit /
+     unmatched-unit rejection, clean `.docx` headers, HTTP `400` response, and
+     `get_curriculum` 0-chunk accuracy are now covered in `tests/test_phase4.py`.
+   - `apps/web`: Zero automated tests exist (no Vitest/Jest/Playwright specs).
+   - No `.github/workflows` CI pipeline for lint, typecheck, and backend pytest.
+
+6. [OPEN] Repository Hygiene & Docs Sync
+   - Reconcile `REMAINING_PHASES_ROADMAP.md` (currently claims SHA-256 manifest
+     and 100% completion on items still open above).
+   - Clean up deleted Word temp lockfile `~$iom_Project_Review_Guide.docx` and
+     decide whether `Axiom_Project_Review_Guide.pdf` belongs in git or `.gitignore`.
+   - Add root `.env.example` documenting `VITE_SUPABASE_URL`,
+     `VITE_SUPABASE_ANON_KEY`, `OLLAMA_BASE_URL`, and optional API keys.

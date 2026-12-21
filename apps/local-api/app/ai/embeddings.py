@@ -1,10 +1,13 @@
-"""Local Embedding Generation Engine supporting LangChain OllamaEmbeddings and Deterministic Local Vectors."""
+"""Local Embedding Generation Engine supporting OllamaEmbeddings with explicit hash fallback opt-in."""
 
-import httpx
-import math
 import hashlib
-from typing import List
+import logging
+import math
+from typing import List, Optional, Set
+import httpx
 from app.config import settings
+
+logger = logging.getLogger(__name__)
 
 try:
     from langchain_ollama import OllamaEmbeddings
@@ -15,16 +18,36 @@ except ImportError:
         OllamaEmbeddings = None
 
 
+class EmbeddingUnavailableError(RuntimeError):
+    """Raised when the configured local embedding model cannot be reached and hash fallback is disabled."""
+
+
 class EmbeddingGenerator:
-    """Local embedding generator using LangChain OllamaEmbeddings with deterministic fallback."""
-    def __init__(self, model_name: str = "all-minilm", dimension: int = 384):
-        self.model_name = model_name
+    """Local embedding generator using OllamaEmbeddings with opt-in deterministic hash fallback."""
+
+    def __init__(
+        self,
+        model_name: Optional[str] = None,
+        dimension: int = 384,
+        allow_hash_fallback: Optional[bool] = None,
+    ):
+        self.model_name = model_name or settings.DEFAULT_EMBEDDING_MODEL
         self.dimension = dimension
+        self.allow_hash_fallback = (
+            settings.ALLOW_HASH_EMBEDDING_FALLBACK
+            if allow_hash_fallback is None
+            else allow_hash_fallback
+        )
+        self.last_provider: str = "ollama"
+        self.used_fallback: bool = False
+        self.providers_used: Set[str] = set()
+        self._warned_fallback: bool = False
+
         if OllamaEmbeddings is not None:
             try:
                 self._langchain_embedder = OllamaEmbeddings(
-                    model=model_name,
-                    base_url=settings.OLLAMA_BASE_URL
+                    model=self.model_name,
+                    base_url=settings.OLLAMA_BASE_URL,
                 )
             except Exception:
                 self._langchain_embedder = None
@@ -37,31 +60,65 @@ class EmbeddingGenerator:
         if self._langchain_embedder is not None:
             try:
                 emb = await self._langchain_embedder.aembed_query(text)
-                if emb and len(emb) == self.dimension:
-                    return emb
-                elif emb:
-                    return self._adjust_dimension(emb, self.dimension)
+                if emb:
+                    self.last_provider = "ollama"
+                    self.providers_used.add("ollama")
+                    return emb if len(emb) == self.dimension else self._adjust_dimension(emb, self.dimension)
             except Exception:
                 pass
 
         # 2. Direct Ollama API call
+        last_error: Optional[str] = None
         try:
             async with httpx.AsyncClient(timeout=5.0) as client:
                 resp = await client.post(
                     f"{settings.OLLAMA_BASE_URL}/api/embeddings",
-                    json={"model": self.model_name, "prompt": text}
+                    json={"model": self.model_name, "prompt": text},
                 )
                 if resp.status_code == 200:
                     emb = resp.json().get("embedding")
-                    if emb and len(emb) == self.dimension:
-                        return emb
-                    elif emb:
-                        return self._adjust_dimension(emb, self.dimension)
-        except Exception:
-            pass
+                    if emb:
+                        self.last_provider = "ollama"
+                        self.providers_used.add("ollama")
+                        return emb if len(emb) == self.dimension else self._adjust_dimension(emb, self.dimension)
+                    last_error = "Ollama returned empty embedding vector."
+                else:
+                    last_error = f"Ollama returned HTTP {resp.status_code}: {resp.text[:200]}"
+        except Exception as exc:
+            last_error = str(exc)
 
-        # 3. Fallback to deterministic local text embedding
+        # 3. Require explicit opt-in before falling back to weak deterministic hash vectors
+        if not self.allow_hash_fallback:
+            raise EmbeddingUnavailableError(
+                f"Embedding model '{self.model_name}' is unreachable at {settings.OLLAMA_BASE_URL}"
+                f"{f' ({last_error})' if last_error else ''}. "
+                f"Start Ollama and run 'ollama pull {self.model_name}', or explicitly enable "
+                "hash fallback via AXIOM_ALLOW_HASH_FALLBACK=1 / --allow-hash-fallback."
+            )
+
+        self.last_provider = "hash-fallback"
+        self.used_fallback = True
+        self.providers_used.add("hash-fallback")
+        if not self._warned_fallback:
+            logger.warning(
+                "Ollama embedding model '%s' is unavailable (%s). "
+                "Using deterministic hash-fallback vectors because hash fallback was explicitly enabled. "
+                "Semantic retrieval quality will be degraded.",
+                self.model_name,
+                last_error or "unreachable",
+            )
+            self._warned_fallback = True
+
         return self._generate_deterministic_embedding(text, self.dimension)
+
+    @property
+    def provider_summary(self) -> str:
+        """Returns the effective provider label recorded in manifests and API responses."""
+        if self.used_fallback and "ollama" in self.providers_used:
+            return "mixed"
+        if self.used_fallback:
+            return "hash-fallback"
+        return self.last_provider
 
     async def generate_batch(self, texts: List[str]) -> List[List[float]]:
         """Generates embeddings for a batch of text chunks."""
@@ -76,7 +133,7 @@ class EmbeddingGenerator:
         """Creates a normalized semantic hash vector from text tokens and n-grams."""
         vector = [0.0] * dim
         words = text.lower().split()
-        
+
         if not words:
             return vector
 

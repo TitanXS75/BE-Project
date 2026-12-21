@@ -35,9 +35,20 @@ export interface SubjectPackage {
   version?: string;
   teacher_name?: string;
   institution_name?: string;
+  embedding_model?: string;
+  embedding_provider?: string;
+  embedding_dimension?: number;
   local_path?: string;
   units_count?: number;
   documents_count?: number;
+  stats?: {
+    units_count?: number;
+    chapters_count?: number;
+    documents_count?: number;
+    chunks_count?: number;
+    vectors_count?: number;
+    pyqs_count?: number;
+  };
 }
 
 export interface OllamaModel {
@@ -403,6 +414,9 @@ export interface UploadDocumentResponse {
   pages_extracted: number;
   chunks_created: number;
   vectors_indexed: number;
+  embedding_model?: string;
+  embedding_provider?: string;
+  embedding_warning?: string | null;
   path: string;
 }
 
@@ -464,7 +478,10 @@ export async function uploadDocument(formData: FormData): Promise<UploadDocument
     method: "POST",
     body: formData
   });
-  if (!res.ok) throw new Error("Failed to upload document");
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.detail || "Failed to upload document");
+  }
   return res.json();
 }
 
@@ -490,7 +507,10 @@ export async function generateExamPaper(payload: {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload)
   });
-  if (!res.ok) throw new Error("Failed to generate exam paper");
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.detail || "Failed to generate exam paper");
+  }
   return res.json();
 }
 
@@ -542,6 +562,9 @@ export async function createSubjectWorkspace(payload: CreateSubjectRequest): Pro
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload)
   });
-  if (!res.ok) throw new Error("Failed to create subject workspace");
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.detail || "Failed to create subject workspace");
+  }
   return res.json();
 }

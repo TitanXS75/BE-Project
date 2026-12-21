@@ -1,10 +1,12 @@
 """End-to-end Document Ingestion and Vectorization Pipeline."""
 
+import json
 import aiosqlite
 from pathlib import Path
 from typing import Dict, Any, Optional
 from app.config import settings
 from app.db.connection import init_subject_database
+import uuid
 from app.db.repository import SubjectRepository
 from app.rag.ingestion.extractor import DocumentExtractor
 from app.rag.ingestion.chunker import SemanticChunker
@@ -13,14 +15,22 @@ from app.rag.vector.lancedb_client import LanceVectorStore
 
 
 class IngestionPipeline:
-    def __init__(self, subject_id: str):
+    def __init__(
+        self,
+        subject_id: str,
+        embedding_model: Optional[str] = None,
+        allow_hash_fallback: Optional[bool] = None,
+    ):
         self.subject_id = subject_id
         self.subject_dir = settings.SUBJECTS_DIR / subject_id
         self.subject_dir.mkdir(parents=True, exist_ok=True)
         self.db_path = self.subject_dir / "subject.db"
         self.vector_dir = self.subject_dir / "vectors"
         self.chunker = SemanticChunker(chunk_size=700, chunk_overlap=120)
-        self.embedder = EmbeddingGenerator()
+        self.embedder = EmbeddingGenerator(
+            model_name=embedding_model,
+            allow_hash_fallback=allow_hash_fallback,
+        )
 
     async def process_document(
         self,
@@ -38,11 +48,24 @@ class IngestionPipeline:
         if not pages:
             raise ValueError(f"No readable text could be extracted from {file_path.name}")
 
+        # 2. Chunk and generate embeddings BEFORE mutating SQLite so unreachable Ollama fails cleanly
+        doc_id = f"doc_{uuid.uuid4().hex[:8]}"
+        preview_chunks = self.chunker.chunk_pages(
+            pages=pages,
+            document_id=doc_id,
+            unit_id=None,
+            chapter_id=chapter_id,
+        )
+
+        embeddings = []
+        for chk in preview_chunks:
+            embeddings.append(await self.embedder.generate_embedding(chk["text_content"]))
+
         async with aiosqlite.connect(self.db_path) as db:
             db.row_factory = aiosqlite.Row
             repo = SubjectRepository(db)
 
-            # 2. Verify and resolve unit_id if provided to maintain database integrity
+            # 3. Verify and resolve unit_id if provided to maintain database integrity
             resolved_unit_id: Optional[str] = None
             if unit_id:
                 clean_u = unit_id.strip()
@@ -79,45 +102,66 @@ class IngestionPipeline:
                                     title=f"Unit {u_num}: {clean_title}"
                                 )
 
-            # 3. Register Document in SQLite
-            doc_id = await repo.insert_document(
+            # 4. Register Document in SQLite
+            await repo.insert_document(
                 filename=file_path.name,
                 doc_type=doc_type,
                 file_size_bytes=file_path.stat().st_size,
-                unit_id=resolved_unit_id
-            )
-
-            # 4. Chunk text semantically
-            chunks = self.chunker.chunk_pages(
-                pages=pages,
-                document_id=doc_id,
                 unit_id=resolved_unit_id,
-                chapter_id=chapter_id
+                doc_id=doc_id,
             )
 
-            # 5. Insert chunks into SQLite and FTS5
+            # 5. Assign resolved unit_id and insert chunks into SQLite and FTS5
+            chunks = []
+            for idx, chk in enumerate(preview_chunks):
+                chk_id = chk.get("id") or f"chk_{doc_id}_{chk.get('chunk_index', idx)}"
+                chunks.append({
+                    **chk,
+                    "id": chk_id,
+                    "unit_id": resolved_unit_id,
+                })
+
             await repo.insert_chunks(chunks)
 
             # Update document chunk count consistently
             await db.execute("UPDATE documents SET chunk_count = ? WHERE id = ?", (len(chunks), doc_id))
             await db.commit()
 
-        # 5. Generate Vector Embeddings and Index in LanceDB
-        store = LanceVectorStore(self.vector_dir)
-        vector_records = []
-        for chk in chunks:
-            emb = await self.embedder.generate_embedding(chk["text_content"])
-            vector_records.append({
-                "id": chk.get("id") or f"chk_{doc_id}_{chk['chunk_index']}",
+        # 6. Index pre-computed vectors in LanceDB
+        vector_records = [
+            {
+                "id": chk["id"],
                 "document_id": doc_id,
                 "unit_id": resolved_unit_id or "",
                 "chapter_id": chapter_id or "",
                 "text": chk["text_content"],
                 "page_number": chk.get("page_number", 1),
-                "vector": emb
-            })
+                "vector": emb,
+            }
+            for chk, emb in zip(chunks, embeddings)
+        ]
 
+        store = LanceVectorStore(self.vector_dir, dimension=self.embedder.dimension)
         vectors_added = store.add_vectors(vector_records)
+
+        provider = self.embedder.provider_summary
+        manifest_path = self.subject_dir / "manifest.json"
+        if manifest_path.exists():
+            try:
+                manifest_data = json.loads(manifest_path.read_text(encoding="utf-8"))
+                manifest_data["embedding_model"] = self.embedder.model_name
+                manifest_data["embedding_provider"] = provider
+                manifest_data["embedding_dimension"] = self.embedder.dimension
+                manifest_path.write_text(json.dumps(manifest_data, indent=2), encoding="utf-8")
+            except Exception:
+                pass
+
+        warning = None
+        if self.embedder.used_fallback:
+            warning = (
+                f"Ollama model '{self.embedder.model_name}' was unreachable; "
+                "chunks were indexed with deterministic hash-fallback vectors."
+            )
 
         return {
             "status": "completed",
@@ -126,5 +170,8 @@ class IngestionPipeline:
             "unit_id": resolved_unit_id,
             "pages_extracted": len(pages),
             "chunks_created": len(chunks),
-            "vectors_indexed": vectors_added
+            "vectors_indexed": vectors_added,
+            "embedding_model": self.embedder.model_name,
+            "embedding_provider": provider,
+            "embedding_warning": warning,
         }

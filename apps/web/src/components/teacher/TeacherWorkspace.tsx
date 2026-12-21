@@ -431,7 +431,7 @@ export function TeacherWorkspace({
                   <CheckCircle2 className="h-4 w-4 text-[#30d158]" />
                   <span className="text-sm font-semibold text-white">Document Ingested Successfully</span>
                 </div>
-                <div className="grid grid-cols-3 gap-3 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                   <div className="p-2.5 rounded-xl bg-[#161618] border border-white/[0.06] text-center">
                     <span className="text-[#0071e3] font-mono text-lg block">{uploadResult.pages_extracted}</span>
                     <span className="text-[#86868b]">Pages Extracted</span>
@@ -498,7 +498,7 @@ export function TeacherWorkspace({
               className="w-full p-4 rounded-2xl bg-black border border-white/10 text-xs sm:text-sm text-white outline-none focus:border-[#0071e3] resize-none font-mono"
             />
 
-            <div className="flex items-center justify-between pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
               <span className="text-xs text-[#86868b]">
                 {docText.split(/\s+/).filter(Boolean).length} words entered
               </span>
@@ -580,8 +580,8 @@ export function TeacherWorkspace({
             </p>
           </div>
 
-          <div className="p-8 rounded-3xl bg-[#161618] border border-white/10 flex flex-col gap-6">
-            <div className="grid grid-cols-2 gap-6 text-sm">
+          <div className="p-5 sm:p-8 rounded-3xl bg-[#161618] border border-white/10 flex flex-col gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 text-sm">
               <div>
                 <div className="flex justify-between mb-1.5">
                   <span className="text-[#86868b]">Remembering</span>
@@ -669,8 +669,8 @@ export function TeacherWorkspace({
           {/* ─── LIVE EXAM RESULT ─── */}
           {examGenerated && examResult && (
             <div className="p-6 rounded-3xl bg-[#161618] border border-white/10 text-sm flex flex-col gap-4 animate-in fade-in">
-              <div className="flex justify-between items-center pb-3 border-b border-white/[0.08]">
-                <div>
+              <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 pb-3 border-b border-white/[0.08]">
+                <div className="min-w-0">
                   <span className="font-bold text-white block">{examResult.title}</span>
                   <span className="text-xs text-[#86868b]">
                     Duration: {examResult.duration_minutes} Mins &bull; Total: {examResult.total_marks} Marks &bull; Bloom&apos;s Calibrated
@@ -679,7 +679,7 @@ export function TeacherWorkspace({
                 <button
                   onClick={handleDownloadDocx}
                   disabled={downloadingDocx}
-                  className="px-4 py-1.5 rounded-full btn-apple-secondary text-xs cursor-pointer flex items-center gap-1.5"
+                  className="px-4 py-1.5 rounded-full btn-apple-secondary text-xs cursor-pointer flex items-center gap-1.5 self-start sm:self-auto flex-shrink-0"
                 >
                   {downloadingDocx ? (
                     <AppleLoader size="xs" />
@@ -759,7 +759,7 @@ export function TeacherWorkspace({
             </p>
           </div>
 
-          <div className="p-8 rounded-3xl bg-[#161618] border border-white/10 flex flex-col gap-5 text-sm">
+          <div className="p-5 sm:p-8 rounded-3xl bg-[#161618] border border-white/10 flex flex-col gap-5 text-sm">
             <div>
               <label className="text-white font-semibold mb-2 block">Lecture Topic:</label>
               <input
@@ -797,11 +797,11 @@ export function TeacherWorkspace({
 
           {slidesResult && (
             <div className="p-6 rounded-3xl bg-[#161618] border border-white/10 flex flex-col gap-4 text-xs sm:text-sm animate-in fade-in">
-              <div className="flex items-center justify-between pb-3 border-b border-white/[0.08]">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/[0.08]">
                 <span className="font-semibold text-white">
                   Generated Slide Deck ({slidesResult.slides_count || slidesResult.slides?.length || 5} Slides)
                 </span>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                   {slidesResult.size_bytes && (
                     <span className="text-[10px] text-[#86868b] font-mono">
                       {(slidesResult.size_bytes / 1024).toFixed(1)} KB
@@ -843,7 +843,7 @@ export function TeacherWorkspace({
 
       {/* ─── TAB 4: EXPORT .RSSH (LIVE API + BROWSER DOWNLOAD) ─── */}
       {activeTab === "export" && (
-        <div className="max-w-xl mx-auto flex flex-col items-center justify-center h-full gap-6 text-center">
+        <div className="max-w-xl mx-auto flex flex-col items-center justify-start sm:justify-center min-h-full py-4 gap-6 text-center">
           <Package className="h-14 w-14 text-[#0071e3]" />
           <div>
             <h3 className="text-lg font-semibold text-white">

@@ -1,21 +1,23 @@
 """Hybrid RAG Retrieval Engine using Reciprocal Rank Fusion (RRF)."""
 
+import logging
 from typing import List, Dict, Any, Optional
-from pathlib import Path
 import aiosqlite
 from app.config import settings
 from app.db.repository import SubjectRepository
 from app.rag.vector.lancedb_client import LanceVectorStore
-from app.ai.embeddings import EmbeddingGenerator
+from app.ai.embeddings import EmbeddingGenerator, EmbeddingUnavailableError
+
+logger = logging.getLogger(__name__)
 
 
 class HybridRetriever:
-    def __init__(self, subject_id: str):
+    def __init__(self, subject_id: str, allow_hash_fallback: Optional[bool] = None):
         self.subject_id = subject_id
         self.subject_dir = settings.SUBJECTS_DIR / subject_id
         self.db_path = self.subject_dir / "subject.db"
         self.vector_dir = self.subject_dir / "vectors"
-        self.embedder = EmbeddingGenerator()
+        self.embedder = EmbeddingGenerator(allow_hash_fallback=allow_hash_fallback)
 
     async def retrieve(
         self,
@@ -45,6 +47,9 @@ class HybridRetriever:
                 if store.count() > 0:
                     query_vec = await self.embedder.generate_embedding(query)
                     vector_results = store.search(query_vec, limit=limit * 2, unit_id=unit_id)
+            except EmbeddingUnavailableError as exc:
+                logger.warning("Skipping vector search for '%s'; using FTS5 only: %s", self.subject_id, exc)
+                vector_results = []
             except Exception:
                 vector_results = []
 

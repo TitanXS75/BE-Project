@@ -44,46 +44,62 @@ export function TeacherWelcomeHub({
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newSubjName, setNewSubjName] = useState("");
   const [newSubjCode, setNewSubjCode] = useState("");
-  const [newSubjUnits, setNewSubjUnits] = useState(4);
+  const [newAcademicYear, setNewAcademicYear] = useState("");
+  const [newTeacherName, setNewTeacherName] = useState("");
+  const [newInstitutionName, setNewInstitutionName] = useState("");
+  const [newUnitTitlesText, setNewUnitTitlesText] = useState("");
   const [selectedToUpdate, setSelectedToUpdate] = useState(activeSubject);
   const [isCreating, setIsCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+
+  const packageIdPreview = newSubjName
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, "-")
+    .replace(/[^a-z0-9-]/g, "");
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newSubjName.trim()) return;
 
-    const code = newSubjCode.trim() || `CS-${Math.floor(100 + Math.random() * 900)}`;
-    const packageId = newSubjName.trim().toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
+    const packageId = packageIdPreview;
+    if (!packageId) {
+      setCreateError("Subject name must include at least one letter or digit.");
+      return;
+    }
+
+    const code = newSubjCode.trim() || packageId.toUpperCase();
+    const unitTitles = newUnitTitlesText
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
 
     setIsCreating(true);
     setCreateError(null);
 
     try {
-      // Generate unit titles
-      const unitTitles: string[] = [];
-      for (let i = 1; i <= (Number(newSubjUnits) || 4); i++) {
-        unitTitles.push(`Unit ${i}: Module ${i}`);
-      }
-
       await createSubjectWorkspace({
         package_id: packageId,
         subject_name: newSubjName.trim(),
-        academic_year: "2026-2027",
-        teacher_name: "Faculty / Instructor",
-        units: unitTitles
+        academic_year: newAcademicYear.trim() || undefined,
+        teacher_name: newTeacherName.trim() || undefined,
+        institution_name: newInstitutionName.trim() || undefined,
+        units: unitTitles.length > 0 ? unitTitles : undefined
       });
 
       onCreateNewSubject({
         name: newSubjName.trim(),
         code,
-        units: Number(newSubjUnits) || 4
+        units: unitTitles.length
       });
       onSelectSubject(newSubjName.trim());
       setShowCreateModal(false);
       setNewSubjName("");
       setNewSubjCode("");
-      setNewSubjUnits(4);
+      setNewAcademicYear("");
+      setNewTeacherName("");
+      setNewInstitutionName("");
+      setNewUnitTitlesText("");
       onEnterWorkspace("create");
     } catch (err: any) {
       setCreateError(err.message || "Failed to create subject workspace. Ensure the backend is running.");
@@ -100,7 +116,7 @@ export function TeacherWelcomeHub({
   };
 
   return (
-    <div className="w-full max-w-6xl 2xl:max-w-7xl mx-auto h-full flex flex-col justify-center py-6 px-4 sm:px-6 animate-in fade-in duration-300">
+    <div className="w-full max-w-6xl 2xl:max-w-7xl mx-auto min-h-full flex flex-col justify-start sm:justify-center py-6 px-2 sm:px-6 animate-in fade-in duration-300">
       {/* ─── WELCOME HEADER ─── */}
       <div className="flex flex-col items-center text-center gap-3 mb-8">
         <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-white tracking-tight">
@@ -173,7 +189,7 @@ export function TeacherWelcomeHub({
             <span className="text-[11px] font-semibold text-[#86868b] uppercase tracking-wider">
               Select Subject to Edit:
             </span>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {subjectsList.slice(0, 4).map((subj) => (
                 <button
                   key={subj.code}
@@ -197,7 +213,7 @@ export function TeacherWelcomeHub({
       {/* ─── MODAL: CREATE NEW SUBJECT ─── */}
       {showCreateModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-xl animate-in fade-in duration-200">
-          <div className="w-full max-w-lg p-7 rounded-3xl bg-[#18181b] border border-white/20 shadow-2xl flex flex-col gap-6 animate-in zoom-in-95 duration-200">
+          <div className="w-full max-w-lg p-5 sm:p-7 rounded-3xl bg-[#18181b] border border-white/20 shadow-2xl flex flex-col gap-5 sm:gap-6 max-h-[90dvh] overflow-y-auto animate-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between pb-4 border-b border-white/[0.08]">
               <div className="flex items-center gap-3">
                 <div className="h-10 w-10 rounded-2xl bg-[#0071e3]/10 border border-[#0071e3]/20 flex items-center justify-center text-[#0071e3]">
@@ -235,10 +251,10 @@ export function TeacherWelcomeHub({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="text-white font-semibold mb-1.5 block">
-                    Course Code:
+                    Course Code (Optional):
                   </label>
                   <input
                     type="text"
@@ -250,21 +266,60 @@ export function TeacherWelcomeHub({
                 </div>
                 <div>
                   <label className="text-white font-semibold mb-1.5 block">
-                    Initial Units Count:
+                    Academic Year (Optional):
                   </label>
                   <input
-                    type="number"
-                    min="1"
-                    max="10"
-                    value={newSubjUnits}
-                    onChange={(e) => setNewSubjUnits(Number(e.target.value))}
+                    type="text"
+                    value={newAcademicYear}
+                    onChange={(e) => setNewAcademicYear(e.target.value)}
+                    placeholder="e.g. 2026-2027"
                     className="w-full p-3 rounded-xl bg-black border border-white/10 text-white outline-none focus:border-[#0071e3]"
                   />
                 </div>
               </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-white font-semibold mb-1.5 block">
+                    Instructor Name (Optional):
+                  </label>
+                  <input
+                    type="text"
+                    value={newTeacherName}
+                    onChange={(e) => setNewTeacherName(e.target.value)}
+                    placeholder="e.g. Dr. A. Sharma"
+                    className="w-full p-3 rounded-xl bg-black border border-white/10 text-white outline-none focus:border-[#0071e3]"
+                  />
+                </div>
+                <div>
+                  <label className="text-white font-semibold mb-1.5 block">
+                    Institution / Department (Optional):
+                  </label>
+                  <input
+                    type="text"
+                    value={newInstitutionName}
+                    onChange={(e) => setNewInstitutionName(e.target.value)}
+                    placeholder="e.g. Dept. of Computer Engineering"
+                    className="w-full p-3 rounded-xl bg-black border border-white/10 text-white outline-none focus:border-[#0071e3]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-white font-semibold mb-1.5 block">
+                  Initial Syllabus Units (Optional, one per line):
+                </label>
+                <textarea
+                  rows={3}
+                  value={newUnitTitlesText}
+                  onChange={(e) => setNewUnitTitlesText(e.target.value)}
+                  placeholder={"e.g. Unit 1: Foundations & Linear Algebra\nUnit 2: Optimization Methods"}
+                  className="w-full p-3 rounded-xl bg-black border border-white/10 text-white outline-none focus:border-[#0071e3] resize-y"
+                />
+              </div>
+
               <div className="p-3 rounded-xl bg-black/40 border border-white/[0.06] text-[#86868b] leading-relaxed">
-                Will generate <span className="text-white font-mono">{newSubjName ? `${newSubjName.replace(/\s+/g, "-")}-2026.rssh` : "Course-2026.rssh"}</span> with SQLite relational metadata and LanceDB vector schemas.
+                Will generate <span className="text-white font-mono">{packageIdPreview ? `${packageIdPreview}.rssh` : "course-package.rssh"}</span> with SQLite relational metadata and LanceDB vector schemas.
               </div>
 
               {createError && (

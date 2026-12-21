@@ -1,10 +1,107 @@
 const { app, BrowserWindow, ipcMain, dialog, shell, Menu } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const http = require('http');
+const https = require('https');
+const crypto = require('crypto');
 const daemon = require('./daemon');
 
 const isDev = process.argv.includes('--dev') || process.env.NODE_ENV === 'development';
 const projectRoot = path.resolve(__dirname, '..', '..', '..');
+const DEFAULT_API_BASE_URL = 'http://127.0.0.1:8000/api/v1';
+// Restrict renderer-initiated .rssh imports to paths explicitly authorized by OS open or file dialog.
+const allowedRSSHPaths = new Set();
+
+function authorizeRSSHPath(filePath) {
+  const resolved = path.resolve(filePath);
+  allowedRSSHPaths.add(resolved);
+  return resolved;
+}
+
+function buildImportUrl(apiBaseUrl) {
+  const candidate = typeof apiBaseUrl === 'string' && apiBaseUrl.trim() ? apiBaseUrl.trim() : DEFAULT_API_BASE_URL;
+  const parsed = new URL(candidate);
+  if (parsed.hostname !== '127.0.0.1' && parsed.hostname !== 'localhost') {
+    throw new Error('Package import IPC only allows local backend endpoints.');
+  }
+  const cleanBase = candidate.replace(/\/+$/, '');
+  return new URL(`${cleanBase}/packages/import`);
+}
+
+function streamRSSHImport(filePath, apiBaseUrl) {
+  return new Promise((resolve, reject) => {
+    let targetUrl;
+    try {
+      targetUrl = buildImportUrl(apiBaseUrl);
+    } catch (err) {
+      reject(err);
+      return;
+    }
+
+    const stats = fs.statSync(filePath);
+    const fileName = path.basename(filePath).replace(/["\r\n]/g, '_');
+    const boundary = `----AxiomBoundary${crypto.randomBytes(12).toString('hex')}`;
+    const preamble = Buffer.from(
+      `--${boundary}\r\n` +
+        `Content-Disposition: form-data; name="file"; filename="${fileName}"\r\n` +
+        `Content-Type: application/octet-stream\r\n\r\n`,
+      'utf8'
+    );
+    const epilogue = Buffer.from(`\r\n--${boundary}--\r\n`, 'utf8');
+    const contentLength = preamble.length + stats.size + epilogue.length;
+
+    const transport = targetUrl.protocol === 'https:' ? https : http;
+    const req = transport.request(
+      targetUrl,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': `multipart/form-data; boundary=${boundary}`,
+          'Content-Length': contentLength,
+        },
+        timeout: 120000,
+      },
+      (res) => {
+        const chunks = [];
+        res.on('data', (chunk) => chunks.push(chunk));
+        res.on('end', () => {
+          const rawBody = Buffer.concat(chunks).toString('utf8');
+          let parsed = null;
+          try {
+            parsed = rawBody ? JSON.parse(rawBody) : null;
+          } catch {
+            parsed = null;
+          }
+          if (res.statusCode >= 200 && res.statusCode < 300) {
+            resolve({ ok: true, status: res.statusCode, data: parsed });
+          } else {
+            resolve({
+              ok: false,
+              status: res.statusCode || 500,
+              error: (parsed && parsed.detail) || `Import failed with HTTP ${res.statusCode}`,
+            });
+          }
+        });
+      }
+    );
+
+    req.on('timeout', () => {
+      req.destroy(new Error('Timed out while uploading .rssh package to local API.'));
+    });
+
+    req.on('error', (err) => {
+      reject(err);
+    });
+
+    req.write(preamble);
+    const readStream = fs.createReadStream(filePath);
+    readStream.on('error', (err) => req.destroy(err));
+    readStream.on('end', () => {
+      req.end(epilogue);
+    });
+    readStream.pipe(req, { end: false });
+  });
+}
 
 function getRendererBundleCandidates() {
   const candidates = [];
@@ -77,14 +174,15 @@ if (!gotTheLock) {
 
 function handleRSSHFile(filePath) {
   if (!filePath || !fs.existsSync(filePath)) return;
-  console.log('[Axiom Desktop] Mounting .rssh package:', filePath);
+  const resolvedPath = authorizeRSSHPath(filePath);
+  console.log('[Axiom Desktop] Mounting .rssh package:', resolvedPath);
 
   if (mainWindow && mainWindow.webContents && !mainWindow.webContents.isLoading()) {
     try {
-      const stats = fs.statSync(filePath);
-      const fileName = path.basename(filePath);
+      const stats = fs.statSync(resolvedPath);
+      const fileName = path.basename(resolvedPath);
       mainWindow.webContents.send('mount-rssh-package', {
-        filePath,
+        filePath: resolvedPath,
         fileName,
         sizeBytes: stats.size,
       });
@@ -92,7 +190,7 @@ function handleRSSHFile(filePath) {
       console.error('[Axiom Desktop] Error reading .rssh file stats:', e);
     }
   } else {
-    pendingRSSHFile = filePath;
+    pendingRSSHFile = resolvedPath;
   }
 }
 
@@ -221,7 +319,7 @@ ipcMain.handle('rssh:select-file', async () => {
     return { canceled: true };
   }
 
-  const selectedPath = result.filePaths[0];
+  const selectedPath = authorizeRSSHPath(result.filePaths[0]);
   const stats = fs.statSync(selectedPath);
   return {
     canceled: false,
@@ -229,6 +327,29 @@ ipcMain.handle('rssh:select-file', async () => {
     fileName: path.basename(selectedPath),
     sizeBytes: stats.size,
   };
+});
+
+ipcMain.handle('rssh:import-file', async (_event, filePath, apiBaseUrl) => {
+  if (typeof filePath !== 'string' || !filePath.trim()) {
+    return { ok: false, status: 400, error: 'Missing .rssh file path.' };
+  }
+  const resolvedPath = path.resolve(filePath);
+  if (!allowedRSSHPaths.has(resolvedPath)) {
+    return { ok: false, status: 403, error: 'Package path was not authorized by OS open or file dialog.' };
+  }
+  const lower = resolvedPath.toLowerCase();
+  if (!lower.endsWith('.rssh') && !lower.endsWith('.zip')) {
+    return { ok: false, status: 400, error: 'Only .rssh or .zip packages can be imported.' };
+  }
+  if (!fs.existsSync(resolvedPath)) {
+    return { ok: false, status: 404, error: 'Selected .rssh file no longer exists on disk.' };
+  }
+
+  try {
+    return await streamRSSHImport(resolvedPath, apiBaseUrl);
+  } catch (err) {
+    return { ok: false, status: 500, error: err && err.message ? err.message : 'Failed to import .rssh package.' };
+  }
 });
 
 ipcMain.handle('daemon:get-status', async () => {

@@ -50,9 +50,9 @@ class ExamPaperBuilder:
             except Exception:
                 pass
 
-        subject_name = manifest_data.get("subject_name", self.subject_id.replace("-", " ").title())
-        institution_name = manifest_data.get("institution_name", "DEPARTMENT OF COMPUTER SCIENCE & ENGINEERING")
-        academic_year = manifest_data.get("academic_year", "2026-2027")
+        subject_name = manifest_data.get("subject_name") or self.subject_id.replace("-", " ").title()
+        institution_name = (manifest_data.get("institution_name") or "").strip()
+        academic_year = (manifest_data.get("academic_year") or "").strip()
 
         # 2. Fetch real units and PYQs from SQLite database
         units_info: List[Dict[str, Any]] = []
@@ -73,17 +73,15 @@ class ExamPaperBuilder:
         # Filter units if specified
         if units_included:
             selected_units = [u for u in units_info if u.get("id") in units_included or u.get("title") in units_included]
-            if selected_units:
-                units_info = selected_units
+            if not selected_units:
+                raise ValueError("None of the selected syllabus units were found for this subject.")
+            units_info = selected_units
 
-        # Fallback units if none in database
+        # Require real syllabus units instead of synthesizing generic headings
         if not units_info:
-            units_info = [
-                {"unit_number": 1, "title": f"{subject_name} Core Concepts & Foundations", "description": "Fundamentals, definitions, mathematical models"},
-                {"unit_number": 2, "title": f"{subject_name} Architectures & Paradigms", "description": "Key structural patterns, mechanisms, protocols"},
-                {"unit_number": 3, "title": f"{subject_name} Advanced Algorithms & Methods", "description": "Implementation, complexity, trade-offs"},
-                {"unit_number": 4, "title": f"{subject_name} Applied Engineering & Systems", "description": "Real-world scalability, reliability, case studies"}
-            ]
+            raise ValueError(
+                "No syllabus units found for this subject. Add at least one unit to the curriculum before generating an exam paper."
+            )
 
         # 3. Derive syllabus topics and allocate section counts + Bloom's levels
         parsed_topics = self._extract_topics_from_units(units_info)
@@ -184,12 +182,18 @@ class ExamPaperBuilder:
         # 1. Institution & Course Header
         inst_p = doc.add_paragraph()
         inst_p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        inst_run = inst_p.add_run(exam_paper.get("institution_name", "UNIVERSITY FACULTY OF ENGINEERING").upper() + "\n")
-        inst_run.bold = True
-        inst_run.font.size = Pt(13)
-        inst_run.font.color.rgb = RGBColor(0x11, 0x18, 0x27)
+        institution_name = (exam_paper.get("institution_name") or "").strip()
+        if institution_name:
+            inst_run = inst_p.add_run(institution_name.upper() + "\n")
+            inst_run.bold = True
+            inst_run.font.size = Pt(13)
+            inst_run.font.color.rgb = RGBColor(0x11, 0x18, 0x27)
 
-        sub_run = inst_p.add_run(f"{exam_paper.get('subject_name', self.subject_id.title())} — {exam_paper.get('academic_year', '2026-2027')}\n")
+        academic_year = (exam_paper.get("academic_year") or "").strip()
+        subject_header = exam_paper.get("subject_name") or self.subject_id.title()
+        if academic_year:
+            subject_header = f"{subject_header} — {academic_year}"
+        sub_run = inst_p.add_run(f"{subject_header}\n")
         sub_run.bold = True
         sub_run.font.size = Pt(12)
         sub_run.font.color.rgb = RGBColor(0x25, 0x63, 0xEB)

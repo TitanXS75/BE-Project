@@ -8,6 +8,7 @@ import {
   Database,
   SlidersHorizontal,
   ShieldCheck,
+  Menu,
 } from "lucide-react";
 import { CloudAiConfig } from "@/lib/api";
 
@@ -34,6 +35,7 @@ interface WorkspaceHeaderProps {
   onOpenRSSHViewer?: () => void;
   onSwitchToErp?: () => void;
   onReturnFromErp?: () => void;
+  onOpenMobileMenu?: () => void;
 }
 
 export function WorkspaceHeader({
@@ -53,6 +55,7 @@ export function WorkspaceHeader({
   onOpenRSSHViewer,
   onSwitchToErp,
   onReturnFromErp,
+  onOpenMobileMenu,
 }: WorkspaceHeaderProps) {
   const dropdownRef = useRef<HTMLDivElement>(null);
   const actionsMenuRef = useRef<HTMLDivElement>(null);
@@ -84,55 +87,66 @@ export function WorkspaceHeader({
   };
 
   return (
-    <header className="relative flex-shrink-0 h-16 border-b border-white/[0.08] px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3 bg-black/80 backdrop-blur-xl z-40">
-      <div className="flex items-center gap-2 sm:gap-3 text-sm min-w-0">
+    <header className="relative flex-shrink-0 h-16 border-b border-white/[0.08] px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-3 bg-black/80 backdrop-blur-xl z-40">
+      <div className="flex items-center gap-2 sm:gap-3 text-sm min-w-0 flex-1">
+        {onOpenMobileMenu && (
+          <button
+            type="button"
+            onClick={onOpenMobileMenu}
+            aria-label="Open navigation menu"
+            className="md:hidden h-9 w-9 rounded-xl bg-[#161618]/90 hover:bg-[#202023] border border-white/[0.12] text-white flex items-center justify-center flex-shrink-0 cursor-pointer transition-colors"
+          >
+            <Menu className="h-4 w-4" />
+          </button>
+        )}
+
         <div className="flex items-center gap-2 min-w-0">
           <span className="h-2 w-2 rounded-full bg-[#30d158] animate-pulse flex-shrink-0" />
           <span className="text-white font-semibold truncate">{getRoleTitle()}</span>
         </div>
 
-        <span className="text-[#86868b]">/</span>
+        <span className="text-[#86868b] hidden sm:inline">/</span>
 
         {portalView === "erp" || mode === "admin" ? (
-          <span className="text-[#86868b] text-xs font-medium flex items-center gap-1.5">
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-            <span>Institutional Records Active</span>
+          <span className="text-[#86868b] text-xs font-medium hidden sm:flex items-center gap-1.5 min-w-0">
+            <ShieldCheck className="h-3.5 w-3.5 text-emerald-400 flex-shrink-0" />
+            <span className="truncate">Institutional Records Active</span>
           </span>
         ) : isInHub ? (
-          <span className="text-[#86868b] text-xs font-medium">
+          <span className="text-[#86868b] text-xs font-medium hidden sm:inline truncate">
             {mode === "student" ? "Choose Course Package" : "Course Authoring Hub"}
           </span>
         ) : (
           <>
             <button
               onClick={onOpenSubjectModal}
-              className="text-[#0071e3] hover:underline font-medium cursor-pointer"
+              className="text-[#0071e3] hover:underline font-medium cursor-pointer hidden sm:inline truncate max-w-[160px] lg:max-w-[240px]"
             >
               {activeSubject || "Select Subject"}
             </button>
 
             {activeUnit && unitsList.length > 0 && (
               <>
-                <span className="text-[#86868b]">/</span>
+                <span className="text-[#86868b] hidden sm:inline">/</span>
 
-                <div className="relative" ref={dropdownRef}>
+                <div className="relative min-w-0" ref={dropdownRef}>
                   <button
                     onClick={() => setIsUnitDropdownOpen(!isUnitDropdownOpen)}
-                    className="px-3.5 py-1.5 rounded-xl bg-[#161618]/90 hover:bg-[#202023] border border-white/[0.12] hover:border-white/20 text-xs text-white font-medium flex items-center gap-2.5 transition-all cursor-pointer shadow-lg shadow-black/40"
+                    className="px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-[#161618]/90 hover:bg-[#202023] border border-white/[0.12] hover:border-white/20 text-xs text-white font-medium flex items-center gap-1.5 sm:gap-2.5 transition-all cursor-pointer shadow-lg shadow-black/40 max-w-full"
                   >
-                    <span className="font-semibold text-white">{activeUnit.split(":")[0]}</span>
-                    <span className="text-[#86868b] font-normal truncate max-w-[200px]">
+                    <span className="font-semibold text-white whitespace-nowrap">{activeUnit.split(":")[0]}</span>
+                    <span className="hidden lg:inline text-[#86868b] font-normal truncate max-w-[200px]">
                       {activeUnit.split(":")[1] || activeUnit}
                     </span>
                     <ChevronDown
-                      className={`h-3.5 w-3.5 text-[#86868b] transition-transform duration-200 ${
+                      className={`h-3.5 w-3.5 text-[#86868b] flex-shrink-0 transition-transform duration-200 ${
                         isUnitDropdownOpen ? "rotate-180 text-white" : ""
                       }`}
                     />
                   </button>
 
                   {isUnitDropdownOpen && (
-                    <div className="absolute left-0 mt-2 w-[min(24rem,calc(100vw-2rem))] rounded-2xl bg-[#121214]/95 backdrop-blur-2xl p-2 border border-white/[0.12] shadow-2xl shadow-black/80 z-50 flex flex-col gap-1 ring-1 ring-white/5 animate-in fade-in zoom-in-95 duration-150 max-h-96 overflow-y-auto">
+                    <div className="fixed left-4 right-4 top-[4.25rem] sm:absolute sm:left-0 sm:right-auto sm:top-auto sm:mt-2 sm:w-[min(24rem,calc(100vw-2rem))] rounded-2xl bg-[#121214]/95 backdrop-blur-2xl p-2 border border-white/[0.12] shadow-2xl shadow-black/80 z-50 flex flex-col gap-1 ring-1 ring-white/5 animate-in fade-in zoom-in-95 duration-150 max-h-96 overflow-y-auto">
                       <div className="px-3 py-2 text-[10px] font-semibold text-[#86868b] uppercase tracking-wider border-b border-white/[0.08] flex items-center justify-between">
                         <span>Syllabus Units ({unitsList.length})</span>
                         <span className="text-[#0071e3] font-mono">Live Grounding</span>
@@ -180,10 +194,11 @@ export function WorkspaceHeader({
       <div className="relative flex-shrink-0" ref={actionsMenuRef}>
         <button
           onClick={() => setIsActionsMenuOpen(!isActionsMenuOpen)}
-          className="px-3.5 py-1.5 rounded-xl bg-[#161618]/90 hover:bg-[#202023] border border-white/[0.12] hover:border-white/20 text-xs text-white font-medium flex items-center gap-2 transition-all cursor-pointer shadow-lg shadow-black/40"
+          aria-label="Open workspace menu"
+          className="px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-[#161618]/90 hover:bg-[#202023] border border-white/[0.12] hover:border-white/20 text-xs text-white font-medium flex items-center gap-1.5 sm:gap-2 transition-all cursor-pointer shadow-lg shadow-black/40"
         >
-          <SlidersHorizontal className="h-3.5 w-3.5 text-[#0071e3]" />
-          <span>Workspace Menu</span>
+          <SlidersHorizontal className="h-3.5 w-3.5 text-[#0071e3] flex-shrink-0" />
+          <span className="hidden sm:inline">Workspace Menu</span>
           <ChevronDown
             className={`h-3.5 w-3.5 text-[#86868b] transition-transform duration-200 ${
               isActionsMenuOpen ? "rotate-180 text-white" : ""

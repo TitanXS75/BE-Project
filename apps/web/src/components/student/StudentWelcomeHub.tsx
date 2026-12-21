@@ -67,13 +67,16 @@ export function StudentWelcomeHub({
       const formData = new FormData();
       formData.append("file", file);
       const res = await importRSSHPackage(formData);
-      const subjectName = res.subject?.subject_name || res.subject?.title || file.name.replace(/\.(rssh|zip)$/i, "");
+      const manifest = res.subject;
+      const subjectName = manifest?.subject_name || manifest?.title || file.name.replace(/\.(rssh|zip)$/i, "");
+      const packageId = manifest?.package_id || subjectName.toLowerCase().replace(/\s+/g, "-");
+      const stats = manifest?.stats || {};
       const newSubject: SubjectItem = {
         name: subjectName,
-        code: res.subject?.subject_code || `CS-${Math.floor(100 + Math.random() * 900)}`,
-        units: res.subject?.units?.length || 4,
-        docs: res.subject?.documents_count || 12,
-        chunks: res.subject?.chunks_count || 140,
+        code: packageId.toUpperCase(),
+        units: stats.units_count ?? 0,
+        docs: stats.documents_count ?? 0,
+        chunks: stats.chunks_count ?? 0,
         rssh: file.name
       };
       if (onImportPackage) {
@@ -146,7 +149,7 @@ export function StudentWelcomeHub({
   }, [isMounting, selected, onEnterWorkspace]);
 
   return (
-    <div className="w-full max-w-6xl 2xl:max-w-7xl mx-auto h-full flex flex-col justify-center py-6 px-4 sm:px-6 animate-in fade-in duration-300">
+    <div className="w-full max-w-6xl 2xl:max-w-7xl mx-auto min-h-full flex flex-col justify-start sm:justify-center py-6 px-2 sm:px-6 animate-in fade-in duration-300">
       {/* ─── WELCOME HEADER ─── */}
       <div className="flex flex-col items-center text-center gap-3 mb-8">
         <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-white tracking-tight">
@@ -159,11 +162,11 @@ export function StudentWelcomeHub({
 
       {/* ─── SUBJECT CARDS GRID ─── */}
       <div className="flex flex-col gap-4">
-        <div className="flex items-center justify-between px-1">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-1">
           <span className="text-xs font-semibold uppercase tracking-wider text-[#86868b]">
             Choose Course Subject (.rssh)
           </span>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <button
               onClick={() => setShowImportModal(true)}
               className="px-3.5 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-white/20 text-white text-xs font-medium flex items-center gap-2 transition-all cursor-pointer shadow-sm"
@@ -208,26 +211,26 @@ export function StudentWelcomeHub({
                       : "bg-[#161618] border-white/10 hover:border-white/20 hover:bg-[#1a1a1c]"
                   }`}
                 >
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-center gap-3.5">
-                      <div className="h-12 w-12 rounded-2xl bg-black border border-white/10 flex items-center justify-center text-[#0071e3] group-hover:scale-105 transition-transform">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <div className="h-12 w-12 rounded-2xl bg-black border border-white/10 flex items-center justify-center text-[#0071e3] group-hover:scale-105 transition-transform flex-shrink-0">
                         <BookOpen className="h-6 w-6" />
                       </div>
-                      <div>
+                      <div className="min-w-0">
                         <span className="text-[11px] font-mono text-[#0071e3] font-semibold block">
                           {subj.code}
                         </span>
-                        <h3 className="text-lg font-bold text-white group-hover:text-[#0071e3] transition-colors">
+                        <h3 className="text-lg font-bold text-white group-hover:text-[#0071e3] transition-colors truncate">
                           {subj.name}
                         </h3>
                       </div>
                     </div>
-                    <span className="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-black text-[#86868b] border border-white/5">
+                    <span className="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-black text-[#86868b] border border-white/5 break-all">
                       {subj.rssh}
                     </span>
                   </div>
 
-                  <div className="flex items-center justify-between text-xs sm:text-sm text-[#86868b] pt-4 border-t border-white/[0.06]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-[#86868b] pt-4 border-t border-white/[0.06]">
                     <div className="flex items-center gap-3">
                       <span>{subj.units} Syllabus Units</span>
                       <span>•</span>

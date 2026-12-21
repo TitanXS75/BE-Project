@@ -55,17 +55,22 @@ export function SubjectModal({
       const formData = new FormData();
       formData.append("file", file);
       const res = await importRSSHPackage(formData);
+      const manifest = res.subject;
       const subjectName =
-        res.subject?.subject_name ||
-        res.subject?.title ||
+        manifest?.subject_name ||
+        manifest?.title ||
         file.name.replace(/\.(rssh|zip)$/i, "");
+      const packageId =
+        manifest?.package_id ||
+        subjectName.toLowerCase().replace(/\s+/g, "-");
+      const stats = manifest?.stats || {};
 
       const newSubject: SubjectItem = {
         name: subjectName,
-        code: res.subject?.subject_code || `CS-${Math.floor(100 + Math.random() * 900)}`,
-        units: res.subject?.units?.length || 4,
-        docs: res.subject?.documents_count || 12,
-        chunks: res.subject?.chunks_count || 140,
+        code: packageId.toUpperCase(),
+        units: stats.units_count ?? 0,
+        docs: stats.documents_count ?? 0,
+        chunks: stats.chunks_count ?? 0,
         rssh: file.name
       };
 

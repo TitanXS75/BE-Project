@@ -45,7 +45,10 @@ export function ModelRecommendationScreen({
           <div className="text-right">
             <span className="text-[11px] text-[#86868b] block">Detected System</span>
             <span className="text-xs font-mono font-medium text-white">
-              {diagnostics?.hardware.ram_total_gb || 16} GB RAM • {diagnostics?.hardware.cpu_cores || 12} Cores
+              {[
+                diagnostics?.hardware.ram_total_gb ? `${diagnostics.hardware.ram_total_gb} GB RAM` : null,
+                diagnostics?.hardware.cpu_cores ? `${diagnostics.hardware.cpu_cores} Cores` : null
+              ].filter(Boolean).join(" • ") || "Unavailable"}
             </span>
           </div>
         </div>

@@ -355,22 +355,22 @@ export function StudentWorkspace({
                 className={`w-full flex ${msg.role === "assistant" ? "justify-start" : "justify-end"}`}
               >
                 {msg.role === "assistant" ? (
-                  <div className="flex gap-3.5 items-start max-w-4xl sm:max-w-5xl w-full">
+                  <div className="flex gap-2.5 sm:gap-3.5 items-start max-w-4xl sm:max-w-5xl w-full min-w-0">
                     <div className="h-9 w-9 rounded-2xl bg-[#0071e3]/10 text-[#0071e3] border border-[#0071e3]/20 flex items-center justify-center flex-shrink-0 mt-0.5 shadow-sm">
                       <Sparkles className="h-4 w-4" />
                     </div>
 
-                    <div className="flex-1 rounded-3xl rounded-tl-md p-6 bg-[#161618] border border-white/10 text-white shadow-xl">
+                    <div className="flex-1 min-w-0 rounded-3xl rounded-tl-md p-4 sm:p-6 bg-[#161618] border border-white/10 text-white shadow-xl">
                       <FormattedMarkdownMessage content={msg.text} />
 
                       {msg.sources && msg.sources.length > 0 && (
-                        <div className="mt-4 pt-3.5 border-t border-white/[0.08] flex items-center justify-between text-xs text-[#86868b]">
-                          <div className="flex items-center gap-2 flex-wrap">
+                        <div className="mt-4 pt-3.5 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-2 text-xs text-[#86868b]">
+                          <div className="flex items-center gap-2 flex-wrap min-w-0">
                             <span className="font-medium text-[#86868b]">Grounded in:</span>
                             {msg.sources.map((src, sIdx) => (
                               <span
                                 key={sIdx}
-                                className="px-2 py-0.5 rounded-lg bg-black/60 border border-white/10 font-mono text-[11px] text-[#0071e3]"
+                                className="px-2 py-0.5 rounded-lg bg-black/60 border border-white/10 font-mono text-[11px] text-[#0071e3] break-all"
                               >
                                 {src}
                               </span>
@@ -378,7 +378,7 @@ export function StudentWorkspace({
                           </div>
                           <button
                             onClick={() => onCopy(msg.text, idx)}
-                            className="hover:text-white transition-colors cursor-pointer flex items-center gap-1.5 px-2.5 py-1 rounded-lg hover:bg-white/5"
+                            className="hover:text-white transition-colors cursor-pointer flex items-center gap-1.5 px-2.5 py-1 rounded-lg hover:bg-white/5 flex-shrink-0"
                           >
                             {copiedIndex === idx ? (
                               <Check className="h-3.5 w-3.5 text-[#30d158]" />
@@ -544,7 +544,7 @@ export function StudentWorkspace({
               </div>
 
               {/* Action Buttons */}
-              <div className="flex items-center gap-3 justify-end">
+              <div className="flex flex-wrap items-center gap-3 justify-end">
                 <button
                   type="button"
                   onClick={handleRetakeQuiz}
@@ -597,10 +597,10 @@ export function StudentWorkspace({
                 return (
                   <div
                     key={q.id || idx}
-                    className="p-8 rounded-3xl bg-[#161618] border border-white/10 flex flex-col gap-5 shadow-lg"
+                    className="p-5 sm:p-8 rounded-3xl bg-[#161618] border border-white/10 flex flex-col gap-5 shadow-lg"
                   >
-                    <div className="flex items-center justify-between text-xs text-[#86868b]">
-                      <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#86868b]">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span>Question {idx + 1} of {quizQuestions.length} • {q.unit || activeUnit}</span>
                         {q.taxonomy && (
                           <span className="px-2 py-0.5 rounded-md bg-white/5 border border-white/10 text-[#0071e3] font-medium text-[11px]">
@@ -705,7 +705,7 @@ export function StudentWorkspace({
             </p>
           </div>
 
-          <div className="p-8 rounded-3xl bg-[#161618] border border-white/10 flex flex-col gap-5">
+          <div className="p-5 sm:p-8 rounded-3xl bg-[#161618] border border-white/10 flex flex-col gap-5">
             <div>
               <label className="text-sm font-semibold text-white mb-2 block">
                 Concept to Explain:
@@ -847,26 +847,28 @@ export function StudentWorkspace({
             </span>
             <div className="rounded-3xl border border-white/10 bg-[#161618] overflow-hidden shadow-xl">
               {pyqTopics && pyqTopics.length > 0 ? (
-                <table className="w-full text-left text-sm">
-                  <thead className="bg-black border-b border-white/10 text-[#86868b] uppercase text-xs tracking-wider">
-                    <tr>
-                      <th className="p-4">Predicted Examination Topic</th>
-                      <th className="p-4">Recurrence Frequency</th>
-                      <th className="p-4">Weightage</th>
-                      <th className="p-4">Exam Probability</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/[0.06] text-[#a1a1a6]">
-                    {pyqTopics.map((topic, i) => (
-                      <tr key={i} className="hover:bg-white/[0.02] transition-colors">
-                        <td className="p-4 font-medium text-white">{topic.topic}</td>
-                        <td className="p-4 font-mono text-[#0071e3]">{topic.frequency}</td>
-                        <td className="p-4">{topic.weight}</td>
-                        <td className="p-4 font-mono text-[#30d158] font-semibold">{topic.probability}%</td>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[540px] text-left text-sm">
+                    <thead className="bg-black border-b border-white/10 text-[#86868b] uppercase text-xs tracking-wider">
+                      <tr>
+                        <th className="p-4">Predicted Examination Topic</th>
+                        <th className="p-4">Recurrence Frequency</th>
+                        <th className="p-4">Weightage</th>
+                        <th className="p-4">Exam Probability</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-white/[0.06] text-[#a1a1a6]">
+                      {pyqTopics.map((topic, i) => (
+                        <tr key={i} className="hover:bg-white/[0.02] transition-colors">
+                          <td className="p-4 font-medium text-white">{topic.topic}</td>
+                          <td className="p-4 font-mono text-[#0071e3]">{topic.frequency}</td>
+                          <td className="p-4">{topic.weight}</td>
+                          <td className="p-4 font-mono text-[#30d158] font-semibold">{topic.probability}%</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               ) : (
                 <div className="p-10 flex flex-col items-center justify-center text-center gap-2">
                   <TrendingUp className="h-8 w-8 text-[#86868b]" />
@@ -998,17 +1000,17 @@ export function StudentWorkspace({
                 <div
                   key={item.day}
                   onClick={() => toggleDayCompletion(item.day)}
-                  className={`p-4 sm:p-5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-4 ${
+                  className={`p-4 sm:p-5 rounded-2xl border transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 ${
                     isDone
                       ? "bg-[#1c1c1e]/60 border-[#30d158]/30 text-[#86868b]"
                       : "bg-[#161618] border-white/10 hover:border-white/20 text-white"
                   }`}
                 >
-                  <div className="flex items-center gap-3.5">
+                  <div className="flex items-start sm:items-center gap-3.5 min-w-0">
                     <button
                       type="button"
                       aria-label={`Mark Day ${item.day} as completed`}
-                      className={`h-6 w-6 rounded-lg border flex items-center justify-center transition-all ${
+                      className={`h-6 w-6 rounded-lg border flex items-center justify-center flex-shrink-0 transition-all ${
                         isDone
                           ? "bg-[#30d158] border-[#30d158] text-black"
                           : "border-white/20 bg-black/40 text-transparent hover:border-white/40"
@@ -1017,9 +1019,9 @@ export function StudentWorkspace({
                       <Check className="h-3.5 w-3.5 stroke-[3]" />
                     </button>
 
-                    <div className="flex flex-col gap-1">
-                      <div className="flex items-center gap-2">
-                        <span className={`text-xs font-mono font-bold px-2 py-0.5 rounded-md ${
+                    <div className="flex flex-col gap-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className={`text-xs font-mono font-bold px-2 py-0.5 rounded-md flex-shrink-0 ${
                           isDone ? "bg-white/5 text-[#86868b]" : "bg-[#0071e3]/15 text-[#0071e3]"
                         }`}>
                           Day {item.day}
@@ -1031,7 +1033,7 @@ export function StudentWorkspace({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2.5 flex-shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 pl-9 sm:pl-0 sm:flex-shrink-0">
                     <span className="text-xs px-2.5 py-1 rounded-lg bg-black border border-white/10 text-[#86868b] font-mono">
                       {item.practice}
                     </span>

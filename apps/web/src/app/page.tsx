@@ -86,6 +86,16 @@ export default function Home() {
   const [showSubjectModal, setShowSubjectModal] = useState(false);
   const [showSpecsModal, setShowSpecsModal] = useState(false);
   const [showRSSHModal, setShowRSSHModal] = useState(false);
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isMobileSidebarOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsMobileSidebarOpen(false);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isMobileSidebarOpen]);
 
   // Dynamic Curriculum Units (queried live from subject.db via /packages/{id}/curriculum)
   const [curriculumUnits, setCurriculumUnits] = useState<UnitItem[]>([]);
@@ -152,17 +162,11 @@ export default function Home() {
       })
       .catch(() => {});
 
-    // Reset chat session with subject-specific welcome message
+    // Reset chat session with subject-specific welcome message (no fabricated sources or confidence before a query runs)
     setMessages([
       {
         role: "assistant",
-        text: `Hello! I am your curriculum-grounded AI Tutor for **${subjectName}**.\n\nAll explanations are strictly bounded by your prescribed syllabus and mounted course package. What concept or problem would you like to explore?`,
-        sources: [
-          "Prescribed_Curriculum.pdf",
-          `${subjectName.replace(/\s+/g, "_")}_Textbook.pdf`,
-          `${slug}-2026.rssh`
-        ],
-        confidence: 99
+        text: `Hello! I am your curriculum-grounded AI Tutor for **${subjectName}**.\n\nAll explanations are strictly bounded by your prescribed syllabus and mounted course package. What concept or problem would you like to explore?`
       }
     ]);
   };
@@ -173,12 +177,12 @@ export default function Home() {
     fetchActiveSubjects()
       .then((res) => {
         if (res && res.subjects && res.subjects.length > 0) {
-          const mapped = res.subjects.map((s, idx) => ({
-            name: s.subject_name,
-            code: `CS-${401 + idx}`,
-            units: s.units_count || 4,
-            docs: s.documents_count || 10,
-            chunks: (s.units_count || 4) * 35,
+          const mapped = res.subjects.map((s) => ({
+            name: s.subject_name || s.package_id,
+            code: s.package_id.toUpperCase(),
+            units: s.stats?.units_count ?? 0,
+            docs: s.stats?.documents_count ?? 0,
+            chunks: s.stats?.chunks_count ?? 0,
             rssh: `${s.package_id}.rssh`
           }));
           setSubjectsList(mapped);
@@ -189,20 +193,52 @@ export default function Home() {
     // Native Electron desktop .rssh package open listener
     if (typeof window !== "undefined" && (window as any).axiomDesktop?.onMountRSSHPackage) {
       const unsubscribe = (window as any).axiomDesktop.onMountRSSHPackage(
-        (data: { filePath: string; fileName: string; sizeBytes?: number }) => {
-          if (!data || !data.fileName) return;
-          const subjectName = data.fileName.replace(/\.(rssh|zip)$/i, "").replace(/-/g, " ");
+        async (data: { filePath: string; fileName: string; sizeBytes?: number }) => {
+          if (!data || !data.filePath || !data.fileName) return;
+          const desktopApi = (window as any).axiomDesktop;
+          if (typeof desktopApi.importRSSHFile !== "function") {
+            setMessages((prev) => [
+              ...prev,
+              {
+                role: "assistant",
+                text: `Unable to import **${data.fileName}**: desktop IPC importer is unavailable. Please import the archive from the Course Hub.`
+              }
+            ]);
+            return;
+          }
+
+          const result = await desktopApi.importRSSHFile(data.filePath, API_BASE_URL);
+          if (!result?.ok || !result?.data?.subject) {
+            setMessages((prev) => [
+              ...prev,
+              {
+                role: "assistant",
+                text: `Failed to import **${data.fileName}**: ${result?.error || "Package verification failed."}`
+              }
+            ]);
+            return;
+          }
+
+          const manifest = result.data.subject;
+          const subjectName = manifest.subject_name || data.fileName.replace(/\.(rssh|zip)$/i, "");
+          const packageId = manifest.package_id || subjectName.toLowerCase().replace(/\s+/g, "-");
+          const stats = manifest.stats || {};
           const newSubject = {
             name: subjectName,
-            code: `CS-${Math.floor(100 + Math.random() * 900)}`,
-            units: 4,
-            docs: 12,
-            chunks: 140,
-            rssh: data.fileName
+            code: packageId.toUpperCase(),
+            units: stats.units_count ?? 0,
+            docs: stats.documents_count ?? 0,
+            chunks: stats.chunks_count ?? 0,
+            rssh: `${packageId}.rssh`
           };
           setSubjectsList((prev) => {
-            if (prev.some((s) => s.rssh === data.fileName || s.name.toLowerCase() === subjectName.toLowerCase())) {
-              return prev;
+            const existingIdx = prev.findIndex(
+              (s) => s.code === newSubject.code || s.rssh === newSubject.rssh
+            );
+            if (existingIdx >= 0) {
+              const next = [...prev];
+              next[existingIdx] = newSubject;
+              return next;
             }
             return [newSubject, ...prev];
           });
@@ -357,9 +393,9 @@ export default function Home() {
           const mapped = pkgs.subjects.map((s) => ({
             name: s.subject_name || s.package_id,
             code: s.package_id.toUpperCase(),
-            units: s.units_count ?? 0,
-            docs: s.documents_count ?? 0,
-            chunks: 0,
+            units: s.stats?.units_count ?? 0,
+            docs: s.stats?.documents_count ?? 0,
+            chunks: s.stats?.chunks_count ?? 0,
             rssh: `${s.package_id}.rssh`
           }));
           setSubjectsList(mapped);
@@ -759,7 +795,7 @@ export default function Home() {
 
       {/* ─── SCREEN 5: MAIN ROLE-SPECIFIC WORKSPACE ─── */}
       {currentScreen === "workspace" && (
-        <div className="flex h-screen w-screen overflow-hidden bg-black text-[#f5f5f7] antialiased">
+        <div className="flex h-[100dvh] w-full overflow-hidden bg-black text-[#f5f5f7] antialiased">
           {/* Sidebar */}
           <WorkspaceSidebar
             mode={mode}
@@ -788,10 +824,12 @@ export default function Home() {
             onReturnFromErp={() => {
               setPortalTransition("to_workspace");
             }}
+            isMobileOpen={isMobileSidebarOpen}
+            onCloseMobile={() => setIsMobileSidebarOpen(false)}
           />
 
           {/* Main Content Area */}
-          <main className="flex-1 flex flex-col bg-black overflow-hidden">
+          <main className="flex-1 min-w-0 flex flex-col bg-black overflow-hidden">
             <WorkspaceHeader
               mode={mode}
               portalView={portalView}
@@ -821,6 +859,7 @@ export default function Home() {
               onReturnFromErp={() => {
                 setPortalTransition("to_workspace");
               }}
+              onOpenMobileMenu={() => setIsMobileSidebarOpen(true)}
             />
 
             <div className="flex-1 overflow-y-auto p-4 sm:p-8 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">

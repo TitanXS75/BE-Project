@@ -32,6 +32,11 @@ const desktopBridge = {
   selectRSSHFile: () => ipcRenderer.invoke('rssh:select-file'),
 
   /**
+   * Streams an authorized .rssh package path to the local FastAPI /packages/import endpoint.
+   */
+  importRSSHFile: (filePath, apiBaseUrl) => ipcRenderer.invoke('rssh:import-file', filePath, apiBaseUrl),
+
+  /**
    * Window management controls.
    */
   windowControls: {

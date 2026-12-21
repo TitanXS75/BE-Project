@@ -61,6 +61,8 @@ async def generate_question_paper(payload: QuestionPaperRequest):
             blooms_weights=payload.blooms_distribution
         )
         return result
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to generate exam paper: {str(e)}")
 

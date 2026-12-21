@@ -58,8 +58,9 @@ class Settings(BaseSettings):
         
     # Ollama integration
     OLLAMA_BASE_URL: str = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434")
-    DEFAULT_EMBEDDING_MODEL: str = "all-minilm"
-    DEFAULT_CHAT_MODEL: str = "qwen2.5-coder:7b"
+    DEFAULT_EMBEDDING_MODEL: str = os.getenv("DEFAULT_EMBEDDING_MODEL", "all-minilm")
+    DEFAULT_CHAT_MODEL: str = os.getenv("DEFAULT_CHAT_MODEL", "qwen2.5-coder:7b")
+    ALLOW_HASH_EMBEDDING_FALLBACK: bool = os.getenv("AXIOM_ALLOW_HASH_FALLBACK", "").lower() in ("1", "true", "yes")
 
 
 settings = Settings()

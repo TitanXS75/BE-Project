@@ -4,7 +4,9 @@ from pathlib import Path
 import shutil
 import uuid
 from app.config import settings
+from app.ai.embeddings import EmbeddingUnavailableError
 from app.rag.ingestion.pipeline import IngestionPipeline
+from app.rag.packaging.packager import validate_package_id
 
 router = APIRouter()
 
@@ -16,15 +18,21 @@ async def upload_document(
     unit_id: Optional[str] = Form(None),
     file: UploadFile = File(...)
 ):
-    """Uploads a PDF/TXT document and runs automated text extraction, semantic chunking, and LanceDB vector indexing."""
-    subject_dir = settings.SUBJECTS_DIR / subject_id
+    """Uploads a PDF/DOCX/PPTX/TXT document and runs text extraction, semantic chunking, and LanceDB indexing."""
+    try:
+        safe_subject_id = validate_package_id(subject_id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    safe_filename = Path(file.filename or "document.txt").name
+    subject_dir = settings.SUBJECTS_DIR / safe_subject_id
     subject_dir.mkdir(parents=True, exist_ok=True)
         
     docs_dir = subject_dir / "raw_documents"
     docs_dir.mkdir(parents=True, exist_ok=True)
     
     file_id = str(uuid.uuid4())[:8]
-    saved_filename = f"{file_id}_{file.filename}"
+    saved_filename = f"{file_id}_{safe_filename}"
     target_path = docs_dir / saved_filename
     
     try:
@@ -32,7 +40,7 @@ async def upload_document(
             shutil.copyfileobj(file.file, buffer)
             
         # Execute Ingestion Pipeline
-        pipeline = IngestionPipeline(subject_id=subject_id)
+        pipeline = IngestionPipeline(subject_id=safe_subject_id)
         result = await pipeline.process_document(
             file_path=target_path,
             doc_type=doc_type,
@@ -42,14 +50,23 @@ async def upload_document(
         return {
             "status": "ingested",
             "document_id": result["document_id"],
-            "filename": file.filename,
+            "filename": safe_filename,
             "doc_type": doc_type,
-            "unit_id": unit_id,
+            "unit_id": result["unit_id"],
             "pages_extracted": result["pages_extracted"],
             "chunks_created": result["chunks_created"],
             "vectors_indexed": result["vectors_indexed"],
+            "embedding_model": result["embedding_model"],
+            "embedding_provider": result["embedding_provider"],
+            "embedding_warning": result["embedding_warning"],
             "path": str(target_path)
         }
+    except EmbeddingUnavailableError as e:
+        if target_path.exists():
+            target_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=503, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to process and ingest document: {str(e)}")
 

@@ -88,19 +88,19 @@ export function RSSHPackageViewerModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-xl animate-in fade-in duration-200">
-      <div className="w-full max-w-4xl bg-[#161618] border border-white/20 rounded-3xl p-6 sm:p-7 shadow-2xl flex flex-col gap-6 max-h-[90vh] overflow-y-auto">
+      <div className="w-full max-w-4xl bg-[#161618] border border-white/20 rounded-3xl p-4 sm:p-7 shadow-2xl flex flex-col gap-5 sm:gap-6 max-h-[90dvh] overflow-y-auto">
         {/* Header */}
-        <div className="flex items-start justify-between pb-4 border-b border-white/[0.08]">
-          <div className="flex items-center gap-3">
-            <div className="h-12 w-12 rounded-2xl bg-[#0071e3]/10 border border-[#0071e3]/30 flex items-center justify-center text-[#0071e3]">
-              <Database className="h-6 w-6" />
+        <div className="flex items-start justify-between gap-3 pb-4 border-b border-white/[0.08]">
+          <div className="flex items-start sm:items-center gap-3 min-w-0">
+            <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-2xl bg-[#0071e3]/10 border border-[#0071e3]/30 flex items-center justify-center text-[#0071e3] flex-shrink-0">
+              <Database className="h-5 w-5 sm:h-6 sm:w-6" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-lg font-bold text-white font-mono">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base sm:text-lg font-bold text-white font-mono truncate max-w-full">
                   {inspection?.package_file || `${slug}-2026.rssh`}
                 </h2>
-                <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-[#30d158]/10 text-[#30d158] border border-[#30d158]/20 font-mono font-medium">
+                <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-[#30d158]/10 text-[#30d158] border border-[#30d158]/20 font-mono font-medium whitespace-nowrap">
                   <ShieldCheck className="h-3 w-3" />
                   Verified .rssh Package
                 </span>
@@ -112,56 +112,56 @@ export function RSSHPackageViewerModal({
           </div>
           <button
             onClick={onClose}
-            className="h-8 w-8 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-[#86868b] hover:text-white cursor-pointer transition-all"
+            className="h-8 w-8 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-[#86868b] hover:text-white cursor-pointer transition-all flex-shrink-0"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {/* Tab Bar */}
-        <div className="flex items-center gap-2 p-1 rounded-2xl bg-black/50 border border-white/[0.08]">
+        <div className="flex items-center gap-2 p-1 rounded-2xl bg-black/50 border border-white/[0.08] overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <button
             onClick={() => setActiveTab("overview")}
-            className={`flex-1 py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+            className={`flex-none sm:flex-1 whitespace-nowrap py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
               activeTab === "overview"
                 ? "bg-[#27272a] text-white shadow-sm"
                 : "text-[#86868b] hover:text-white"
             }`}
           >
-            <FileCode className="h-4 w-4 text-[#0071e3]" />
+            <FileCode className="h-4 w-4 text-[#0071e3] flex-shrink-0" />
             Manifest &amp; Seal
           </button>
           <button
             onClick={() => setActiveTab("database")}
-            className={`flex-1 py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+            className={`flex-none sm:flex-1 whitespace-nowrap py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
               activeTab === "database"
                 ? "bg-[#27272a] text-white shadow-sm"
                 : "text-[#86868b] hover:text-white"
             }`}
           >
-            <Database className="h-4 w-4 text-[#30d158]" />
+            <Database className="h-4 w-4 text-[#30d158] flex-shrink-0" />
             Relational DB (subject.db)
           </button>
           <button
             onClick={() => setActiveTab("vectors")}
-            className={`flex-1 py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+            className={`flex-none sm:flex-1 whitespace-nowrap py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
               activeTab === "vectors"
                 ? "bg-[#27272a] text-white shadow-sm"
                 : "text-[#86868b] hover:text-white"
             }`}
           >
-            <Cpu className="h-4 w-4 text-[#ff9f0a]" />
+            <Cpu className="h-4 w-4 text-[#ff9f0a] flex-shrink-0" />
             Vector Index (LanceDB)
           </button>
           <button
             onClick={() => setActiveTab("archive")}
-            className={`flex-1 py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+            className={`flex-none sm:flex-1 whitespace-nowrap py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
               activeTab === "archive"
                 ? "bg-[#27272a] text-white shadow-sm"
                 : "text-[#86868b] hover:text-white"
             }`}
           >
-            <FolderTree className="h-4 w-4 text-[#a855f7]" />
+            <FolderTree className="h-4 w-4 text-[#a855f7] flex-shrink-0" />
             Archive File Layout
           </button>
         </div>
@@ -194,7 +194,7 @@ export function RSSHPackageViewerModal({
                   <div className="p-3.5 rounded-2xl bg-black/40 border border-white/[0.08]">
                     <span className="text-[11px] text-[#86868b] block mb-1">Academic Year</span>
                     <span className="text-xs font-mono font-bold text-[#0071e3] block">
-                      {inspection.academic_year}
+                      {inspection.academic_year || "Unspecified"}
                     </span>
                   </div>
                   <div className="p-3.5 rounded-2xl bg-black/40 border border-white/[0.08]">
@@ -366,11 +366,11 @@ export function RSSHPackageViewerModal({
         )}
 
         {/* Footer Actions */}
-        <div className="pt-3 border-t border-white/[0.08] flex items-center justify-between">
+        <div className="pt-3 border-t border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="text-[11px] text-[#86868b] font-mono">
             Format: RSSH 1.0 (Relational Syllabus &amp; Synthetic Hypergraph)
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
             <button
               onClick={onClose}
               className="px-4 py-2 rounded-xl btn-apple-secondary text-xs cursor-pointer"
