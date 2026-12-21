@@ -22,7 +22,7 @@ export function TimetablePlanner() {
   const [slotTeacherId, setSlotTeacherId] = useState("");
   const [slotStartTime, setSlotStartTime] = useState("09:00");
   const [slotEndTime, setSlotEndTime] = useState("10:30");
-  const [slotRoom, setSlotRoom] = useState("Lab 301");
+  const [slotRoom, setSlotRoom] = useState("");
 
   useEffect(() => {
     async function loadData() {
@@ -190,7 +190,7 @@ export function TimetablePlanner() {
                                 : "Instructor"}
                             </span>
                             <span className="text-white/60 font-mono text-[10px]">
-                              {slot.room_number || "Room 101"}
+                              {slot.room_number || "Room unassigned"}
                             </span>
                           </div>
                         </div>

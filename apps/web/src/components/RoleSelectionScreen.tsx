@@ -1,15 +1,7 @@
 "use client";
 
 import React from "react";
-import {
-  Check,
-  Home,
-  ShieldCheck,
-  BookOpen,
-  GraduationCap,
-  Sparkles
-} from "lucide-react";
-import { motion } from "motion/react";
+import { Check, Home } from "lucide-react";
 
 export type UserRole = "student" | "teacher" | "admin";
 
@@ -117,14 +109,11 @@ export function RoleSelectionScreen({
 
       {/* ─── 3 EXPANDED SHOWCASE CARDS (RESPONSIVE STACK ON PHONE, 3-COL ON DESKTOP) ─── */}
       <main className="w-full max-w-[1440px] mx-auto grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6 lg:gap-8 flex-1 my-3 sm:my-4 items-stretch">
-        {roles.map((role, index) => (
-          <motion.div
+        {roles.map((role) => (
+          <div
             key={role.id}
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, delay: index * 0.08 }}
             onClick={() => onSelectRole(role.id)}
-            className="group relative rounded-3xl bg-[#161618] border border-white/10 hover:border-white/25 transition-all duration-300 flex flex-col justify-between overflow-hidden shadow-2xl hover:shadow-[0_20px_50px_rgba(0,0,0,0.8)] cursor-pointer h-auto md:h-full"
+            className="group relative rounded-3xl bg-[#161618] border border-white/10 hover:border-white/25 transition-colors duration-200 flex flex-col justify-between overflow-hidden shadow-2xl hover:shadow-[0_20px_50px_rgba(0,0,0,0.8)] cursor-pointer h-auto md:h-full"
           >
             {/* Top 3D Artwork Showcase Container */}
             <div className="relative w-full h-40 sm:h-44 md:h-48 lg:h-56 xl:h-60 bg-[#0c0c0e] border-b border-white/[0.08] flex items-center justify-center p-3 sm:p-4 overflow-hidden flex-shrink-0">
@@ -196,7 +185,7 @@ export function RoleSelectionScreen({
                 </button>
               </div>
             </div>
-          </motion.div>
+          </div>
         ))}
       </main>
 

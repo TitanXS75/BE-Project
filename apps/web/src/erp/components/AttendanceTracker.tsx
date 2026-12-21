@@ -100,7 +100,7 @@ export function AttendanceTracker() {
   const absentCount = Object.values(attendanceMap).filter((s) => s === "absent").length;
   const lateCount = Object.values(attendanceMap).filter((s) => s === "late").length;
   const total = students.length;
-  const attendanceRate = total > 0 ? Math.round((presentCount / total) * 100) : 100;
+  const attendanceRate = total > 0 ? Math.round((presentCount / total) * 100) : null;
 
   return (
     <div className="flex flex-col gap-6 max-w-7xl mx-auto w-full pb-12">
@@ -207,7 +207,9 @@ export function AttendanceTracker() {
         </div>
         <div className="apple-card p-4 rounded-2xl border border-white/[0.06]">
           <span className="text-[11px] font-semibold text-[#86868b] uppercase">Attendance Rate</span>
-          <div className="text-2xl font-bold text-white mt-1">{attendanceRate}%</div>
+          <div className="text-2xl font-bold text-white mt-1">
+            {attendanceRate === null ? "N/A" : `${attendanceRate}%`}
+          </div>
         </div>
       </div>
 
@@ -236,7 +238,7 @@ export function AttendanceTracker() {
                   return (
                     <tr key={stu.id} className="hover:bg-white/[0.02] transition-colors">
                       <td className="px-5 py-3.5 font-mono text-[11px] text-[#86868b]">
-                        {stu.roll_number || "CS-01"}
+                        {stu.roll_number || "Unassigned"}
                       </td>
                       <td className="px-5 py-3.5 font-semibold text-white">
                         {stu.first_name} {stu.last_name}

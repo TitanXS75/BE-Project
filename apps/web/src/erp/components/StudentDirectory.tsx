@@ -10,7 +10,7 @@ import {
   Calendar,
   ChevronDown,
 } from "lucide-react";
-import { ErpApi } from "../supabase";
+import { ErpApi, isSupabaseConfigured } from "../supabase";
 import { Student, SchoolClass, Section } from "../types";
 import { AppleSelect } from "@/components/ui/AppleSelect";
 
@@ -29,7 +29,7 @@ export function StudentDirectory() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [gender, setGender] = useState<"male" | "female" | "other">("male");
-  const [dob, setDob] = useState("2008-01-01");
+  const [dob, setDob] = useState("");
   const [address, setAddress] = useState("");
   const [targetClassId, setTargetClassId] = useState("");
   const [targetSectionId, setTargetSectionId] = useState("");
@@ -69,16 +69,16 @@ export function StudentDirectory() {
     const created = await ErpApi.createStudent({
       first_name: firstName.trim(),
       last_name: lastName.trim(),
-      email: email.trim() || `${firstName.toLowerCase()}.${lastName.toLowerCase()}@student.axiom.edu`,
-      phone: phone.trim() || "+91 91234 56789",
+      email: email.trim() || undefined,
+      phone: phone.trim() || undefined,
       gender,
-      dob,
-      address: address.trim() || "Mumbai, India",
-      class_id: targetClassId,
-      section_id: targetSectionId,
-      roll_number: rollNumber.trim() || `ROLL-${Date.now().toString().slice(-4)}`,
-      class_name: matchedClass?.name || "Grade 10",
-      section_name: matchedSection?.name || "Section A",
+      dob: dob || undefined,
+      address: address.trim() || undefined,
+      class_id: targetClassId || undefined,
+      section_id: targetSectionId || undefined,
+      roll_number: rollNumber.trim() || undefined,
+      class_name: matchedClass?.name,
+      section_name: matchedSection?.name,
     });
 
     setStudents((prev) => [created, ...prev]);
@@ -197,7 +197,9 @@ export function StudentDirectory() {
                     </td>
                     <td className="px-5 py-3.5">
                       <span className="px-2.5 py-1 rounded-full bg-white/[0.06] border border-white/10 text-[11px] font-medium">
-                        {stu.class_name || "Grade 10"} • {stu.section_name || "A"}
+                        {stu.class_name || stu.section_name
+                          ? `${stu.class_name || "Unassigned class"} • ${stu.section_name || "Unassigned section"}`
+                          : "Unassigned"}
                       </span>
                     </td>
                     <td className="px-5 py-3.5">
@@ -229,7 +231,9 @@ export function StudentDirectory() {
 
         <div className="p-4 border-t border-white/[0.06] flex items-center justify-between text-xs text-[#86868b]">
           <span>Showing {filteredStudents.length} of {students.length} students</span>
-          <span className="text-emerald-400 font-medium">Active Database</span>
+          <span className="text-emerald-400 font-medium">
+            {isSupabaseConfigured ? "Connected to Supabase" : "Local Storage"}
+          </span>
         </div>
       </div>
 
@@ -263,11 +267,11 @@ export function StudentDirectory() {
               </div>
               <div className="flex items-center gap-2">
                 <Calendar className="h-3.5 w-3.5 text-[#ff9f0a]" />
-                <span>DOB: {selectedStudent.dob || "2008-01-01"}</span>
+                <span>DOB: {selectedStudent.dob || "Not recorded"}</span>
               </div>
               <div className="flex items-center gap-2">
                 <MapPin className="h-3.5 w-3.5 text-[#ec4899]" />
-                <span className="text-white line-clamp-1">{selectedStudent.address || "Mumbai, India"}</span>
+                <span className="text-white line-clamp-1">{selectedStudent.address || "Not recorded"}</span>
               </div>
             </div>
 

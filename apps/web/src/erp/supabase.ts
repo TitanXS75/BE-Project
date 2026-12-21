@@ -34,7 +34,21 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
 // LOCAL STORAGE BACKED STORE (Active when Supabase is not configured)
 // ============================================================================
 
-const STORAGE_KEY = "axiom_erp_local_db_v1";
+const LEGACY_STORAGE_KEY = "axiom_erp_local_db_v1";
+const STORAGE_KEY = "axiom_erp_local_db_v2";
+
+const LEGACY_SEED_IDS = {
+  sessions: new Set(["sess-0", "sess-1"]),
+  classes: new Set(["cls-1", "cls-2", "cls-3"]),
+  sections: new Set(["sec-1", "sec-2", "sec-3", "sec-4"]),
+  courses: new Set(["crs-1", "crs-2", "crs-3", "crs-4"]),
+  teachers: new Set(["tch-1", "tch-2", "tch-3"]),
+  students: new Set(["stu-1", "stu-2", "stu-3", "stu-4", "stu-5"]),
+  notices: new Set(["not-1", "not-2", "not-3"]),
+  events: new Set(["ev-1", "ev-2", "ev-3"]),
+  routines: new Set(["rt-1", "rt-2", "rt-3"]),
+  exams: new Set(["ex-1", "ex-2"]),
+};
 
 interface ErpState {
   sessions: AcademicSession[];
@@ -51,60 +65,100 @@ interface ErpState {
   routines: RoutineSlot[];
 }
 
+function emptyState(): ErpState {
+  return {
+    sessions: [...INITIAL_ERP_DATA.sessions],
+    classes: [...INITIAL_ERP_DATA.classes],
+    sections: [...INITIAL_ERP_DATA.sections],
+    courses: [...INITIAL_ERP_DATA.courses],
+    teachers: [...INITIAL_ERP_DATA.teachers],
+    students: [...INITIAL_ERP_DATA.students],
+    attendances: [],
+    exams: [...INITIAL_ERP_DATA.exams],
+    examMarks: [],
+    notices: [...INITIAL_ERP_DATA.notices],
+    events: [...INITIAL_ERP_DATA.events],
+    routines: [...INITIAL_ERP_DATA.routines],
+  };
+}
+
+function stripLegacySeedRecords(parsed: Partial<ErpState>): ErpState {
+  const filterOut = <T extends { id: string }>(
+    items: unknown,
+    seededIds: Set<string>
+  ): T[] => {
+    if (!Array.isArray(items)) return [];
+    return items.filter(
+      (item): item is T =>
+        Boolean(item) &&
+        typeof item === "object" &&
+        typeof (item as T).id === "string" &&
+        !seededIds.has((item as T).id)
+    );
+  };
+
+  return {
+    sessions: filterOut<AcademicSession>(parsed.sessions, LEGACY_SEED_IDS.sessions),
+    classes: filterOut<SchoolClass>(parsed.classes, LEGACY_SEED_IDS.classes),
+    sections: filterOut<Section>(parsed.sections, LEGACY_SEED_IDS.sections),
+    courses: filterOut<Course>(parsed.courses, LEGACY_SEED_IDS.courses),
+    teachers: filterOut<Teacher>(parsed.teachers, LEGACY_SEED_IDS.teachers),
+    students: filterOut<Student>(parsed.students, LEGACY_SEED_IDS.students),
+    attendances: Array.isArray(parsed.attendances)
+      ? parsed.attendances.filter(
+          (a) =>
+            !LEGACY_SEED_IDS.students.has(a.student_id) &&
+            !LEGACY_SEED_IDS.sections.has(a.section_id)
+        )
+      : [],
+    exams: filterOut<Exam>(parsed.exams, LEGACY_SEED_IDS.exams),
+    examMarks: Array.isArray(parsed.examMarks)
+      ? parsed.examMarks.filter(
+          (m) =>
+            !LEGACY_SEED_IDS.exams.has(m.exam_id) &&
+            !LEGACY_SEED_IDS.students.has(m.student_id)
+        )
+      : [],
+    notices: filterOut<Notice>(parsed.notices, LEGACY_SEED_IDS.notices),
+    events: filterOut<CalendarEvent>(parsed.events, LEGACY_SEED_IDS.events),
+    routines: filterOut<RoutineSlot>(parsed.routines, LEGACY_SEED_IDS.routines),
+  };
+}
+
 function getLocalStore(): ErpState {
   if (typeof window === "undefined") {
-    return {
-      sessions: INITIAL_ERP_DATA.sessions,
-      classes: INITIAL_ERP_DATA.classes,
-      sections: INITIAL_ERP_DATA.sections,
-      courses: INITIAL_ERP_DATA.courses,
-      teachers: INITIAL_ERP_DATA.teachers,
-      students: INITIAL_ERP_DATA.students,
-      attendances: [],
-      exams: INITIAL_ERP_DATA.exams,
-      examMarks: [],
-      notices: INITIAL_ERP_DATA.notices,
-      events: INITIAL_ERP_DATA.events,
-      routines: INITIAL_ERP_DATA.routines,
-    };
+    return emptyState();
   }
 
   try {
+    // One-time migration: remove legacy v1 cache while stripping all seeded demo records
+    const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (legacyRaw !== null) {
+      let migrated = emptyState();
+      try {
+        const legacyParsed = JSON.parse(legacyRaw) as Partial<ErpState>;
+        migrated = stripLegacySeedRecords(legacyParsed);
+      } catch {
+        migrated = emptyState();
+      }
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
+      if (!localStorage.getItem(STORAGE_KEY)) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+        return migrated;
+      }
+    }
+
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      const initial: ErpState = {
-        sessions: INITIAL_ERP_DATA.sessions,
-        classes: INITIAL_ERP_DATA.classes,
-        sections: INITIAL_ERP_DATA.sections,
-        courses: INITIAL_ERP_DATA.courses,
-        teachers: INITIAL_ERP_DATA.teachers,
-        students: INITIAL_ERP_DATA.students,
-        attendances: [],
-        exams: INITIAL_ERP_DATA.exams,
-        examMarks: [],
-        notices: INITIAL_ERP_DATA.notices,
-        events: INITIAL_ERP_DATA.events,
-        routines: INITIAL_ERP_DATA.routines,
-      };
+      const initial = emptyState();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
       return initial;
     }
-    return JSON.parse(raw);
+
+    const parsed = JSON.parse(raw) as Partial<ErpState>;
+    return stripLegacySeedRecords(parsed);
   } catch {
-    return {
-      sessions: INITIAL_ERP_DATA.sessions,
-      classes: INITIAL_ERP_DATA.classes,
-      sections: INITIAL_ERP_DATA.sections,
-      courses: INITIAL_ERP_DATA.courses,
-      teachers: INITIAL_ERP_DATA.teachers,
-      students: INITIAL_ERP_DATA.students,
-      attendances: [],
-      exams: INITIAL_ERP_DATA.exams,
-      examMarks: [],
-      notices: INITIAL_ERP_DATA.notices,
-      events: INITIAL_ERP_DATA.events,
-      routines: INITIAL_ERP_DATA.routines,
-    };
+    return emptyState();
   }
 }
 
@@ -115,7 +169,7 @@ function saveLocalStore(state: ErpState) {
 }
 
 // ============================================================================
-// DATA ACCESS LAYER (Transparently routes to Supabase or Mock Store)
+// DATA ACCESS LAYER (Transparently routes to Supabase or localStorage Store)
 // ============================================================================
 
 export const ErpApi = {

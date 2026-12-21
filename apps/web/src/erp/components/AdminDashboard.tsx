@@ -10,7 +10,7 @@ import {
   Clock,
   ShieldCheck,
 } from "lucide-react";
-import { ErpApi } from "../supabase";
+import { ErpApi, isSupabaseConfigured } from "../supabase";
 import { Student, Teacher, SchoolClass, Course, Notice, CalendarEvent, AdminTab } from "../types";
 
 export function AdminDashboard({
@@ -58,6 +58,31 @@ export function AdminDashboard({
   const femalePercent = totalStudents > 0 ? Math.round((femaleStudents / totalStudents) * 100) : 0;
   const otherPercent = totalStudents > 0 ? 100 - malePercent - femalePercent : 0;
 
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const upcomingEvents = events
+    .map((event) => ({ event, date: new Date(event.start_date) }))
+    .filter(({ date }) => !Number.isNaN(date.getTime()) && date.getTime() >= startOfToday)
+    .sort((a, b) => a.date.getTime() - b.date.getTime());
+
+  let nextEventLabel = "No upcoming events";
+  if (upcomingEvents.length > 0) {
+    const nextDate = upcomingEvents[0].date;
+    const nextDayStart = new Date(
+      nextDate.getFullYear(),
+      nextDate.getMonth(),
+      nextDate.getDate()
+    ).getTime();
+    const diffDays = Math.round((nextDayStart - startOfToday) / (1000 * 60 * 60 * 24));
+    if (diffDays <= 0) {
+      nextEventLabel = "Next event today";
+    } else if (diffDays === 1) {
+      nextEventLabel = "Next event tomorrow";
+    } else {
+      nextEventLabel = `Next event in ${diffDays} days`;
+    }
+  }
+
   return (
     <div className="flex flex-col gap-6 max-w-7xl mx-auto w-full pb-12">
       {/* Welcome Banner */}
@@ -67,13 +92,13 @@ export function AdminDashboard({
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold mb-3">
               <ShieldCheck className="h-3.5 w-3.5" />
-              <span>Institutional Administration Live</span>
+              <span>{isSupabaseConfigured ? "Institutional Database Connected" : "Local Institutional Store"}</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
               Axiom Enterprise ERP Hub
             </h1>
             <p className="text-xs sm:text-sm text-[#86868b] mt-1 max-w-2xl leading-relaxed">
-              Real-time institutional management with secure data synchronization and air-gapped local AI inference nodes.
+              Manage institutional records, academic rosters, notices, and campus schedules from a unified administrative console.
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -108,7 +133,7 @@ export function AdminDashboard({
           <div className="mt-4">
             <div className="text-3xl font-bold text-white tracking-tight">{totalStudents}</div>
             <div className="text-[11px] text-[#86868b] mt-1 flex items-center gap-1.5">
-              <span className="text-[#30d158] font-medium">100% Active</span> in current session
+              {totalStudents > 0 ? "Recorded in student directory" : "No students enrolled yet"}
             </div>
           </div>
         </div>
@@ -126,7 +151,7 @@ export function AdminDashboard({
           <div className="mt-4">
             <div className="text-3xl font-bold text-white tracking-tight">{teachers.length}</div>
             <div className="text-[11px] text-[#86868b] mt-1 flex items-center gap-1.5">
-              <span className="text-[#30d158] font-medium">Allocated</span> to course sections
+              {teachers.length > 0 ? "Recorded in faculty directory" : "No faculty added yet"}
             </div>
           </div>
         </div>
@@ -144,7 +169,7 @@ export function AdminDashboard({
           <div className="mt-4">
             <div className="text-3xl font-bold text-white tracking-tight">{classes.length}</div>
             <div className="text-[11px] text-[#86868b] mt-1 flex items-center gap-1.5">
-              Across all academic tiers
+              {classes.length > 0 ? "Across configured tiers" : "No classes configured yet"}
             </div>
           </div>
         </div>
@@ -162,7 +187,7 @@ export function AdminDashboard({
           <div className="mt-4">
             <div className="text-3xl font-bold text-white tracking-tight">{courses.length}</div>
             <div className="text-[11px] text-[#86868b] mt-1 flex items-center gap-1.5">
-              Curriculum aligned
+              {courses.length > 0 ? "Configured in catalog" : "No courses added yet"}
             </div>
           </div>
         </div>
@@ -177,22 +202,26 @@ export function AdminDashboard({
             </span>
             <span className="text-xs text-[#86868b]">({totalStudents} total)</span>
           </div>
-          <div className="flex items-center gap-4 text-xs">
-            <div className="flex items-center gap-1.5">
-              <div className="h-3 w-3 rounded-full bg-[#0071e3]" />
-              <span className="text-[#86868b]">Male: {maleStudents} ({malePercent}%)</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <div className="h-3 w-3 rounded-full bg-[#ec4899]" />
-              <span className="text-[#86868b]">Female: {femaleStudents} ({femalePercent}%)</span>
-            </div>
-            {otherStudents > 0 && (
+          {totalStudents === 0 ? (
+            <span className="text-xs text-[#86868b]">No enrollment records yet</span>
+          ) : (
+            <div className="flex items-center gap-4 text-xs">
               <div className="flex items-center gap-1.5">
-                <div className="h-3 w-3 rounded-full bg-[#ff9f0a]" />
-                <span className="text-[#86868b]">Other: {otherStudents} ({otherPercent}%)</span>
+                <div className="h-3 w-3 rounded-full bg-[#0071e3]" />
+                <span className="text-[#86868b]">Male: {maleStudents} ({malePercent}%)</span>
               </div>
-            )}
-          </div>
+              <div className="flex items-center gap-1.5">
+                <div className="h-3 w-3 rounded-full bg-[#ec4899]" />
+                <span className="text-[#86868b]">Female: {femaleStudents} ({femalePercent}%)</span>
+              </div>
+              {otherStudents > 0 && (
+                <div className="flex items-center gap-1.5">
+                  <div className="h-3 w-3 rounded-full bg-[#ff9f0a]" />
+                  <span className="text-[#86868b]">Other: {otherStudents} ({otherPercent}%)</span>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Stacked Progress Bar */}
@@ -300,7 +329,7 @@ export function AdminDashboard({
           <div className="mt-4 pt-3 border-t border-white/[0.06] flex items-center justify-between text-[11px] text-[#86868b]">
             <span>Total {notices.length} active announcements</span>
             <span className="text-emerald-400 flex items-center gap-1 font-medium">
-              <CheckCircle2 className="h-3 w-3" /> Live Feed
+              <CheckCircle2 className="h-3 w-3" /> {isSupabaseConfigured ? "Supabase Sync" : "Local Store"}
             </span>
           </div>
         </div>
@@ -380,9 +409,9 @@ export function AdminDashboard({
 
           <div className="mt-4 pt-3 border-t border-white/[0.06] flex items-center justify-between text-[11px] text-[#86868b]">
             <span className="flex items-center gap-1.5">
-              <Clock className="h-3 w-3" /> Automatic Session Sync
+              <Clock className="h-3 w-3" /> {isSupabaseConfigured ? "Supabase Connected" : "Local Storage"}
             </span>
-            <span className="text-white font-medium">Next event in 2 days</span>
+            <span className="text-white font-medium">{nextEventLabel}</span>
           </div>
         </div>
       </div>

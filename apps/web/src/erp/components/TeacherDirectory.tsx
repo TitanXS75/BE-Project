@@ -24,8 +24,8 @@ export function TeacherDirectory() {
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [designation, setDesignation] = useState("Assistant Professor");
-  const [department, setDepartment] = useState("Computer Science");
+  const [designation, setDesignation] = useState("");
+  const [department, setDepartment] = useState("");
   const [gender, setGender] = useState<"male" | "female" | "other">("male");
 
   useEffect(() => {
@@ -44,10 +44,10 @@ export function TeacherDirectory() {
     const created = await ErpApi.createTeacher({
       first_name: firstName.trim(),
       last_name: lastName.trim(),
-      email: email.trim() || `${firstName.toLowerCase()}.${lastName.toLowerCase()}@axiom.edu`,
-      phone: phone.trim(),
-      designation,
-      department,
+      email: email.trim(),
+      phone: phone.trim() || undefined,
+      designation: designation.trim() || undefined,
+      department: department.trim() || undefined,
       gender,
       join_date: new Date().toISOString().split("T")[0],
     });
@@ -130,7 +130,12 @@ export function TeacherDirectory() {
 
       {/* Teacher Cards Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-        {filteredTeachers.map((teacher) => (
+        {filteredTeachers.length === 0 ? (
+          <div className="md:col-span-2 lg:col-span-3 apple-card p-10 rounded-2xl border border-white/[0.08] text-center text-xs text-[#86868b]">
+            No faculty members recorded yet.
+          </div>
+        ) : (
+          filteredTeachers.map((teacher) => (
           <div
             key={teacher.id}
             className="apple-card-interactive p-5 rounded-2xl flex flex-col justify-between border border-white/[0.08]"
@@ -147,12 +152,12 @@ export function TeacherDirectory() {
                       {teacher.first_name} {teacher.last_name}
                     </h3>
                     <p className="text-[11px] text-[#ff9f0a] font-medium">
-                      {teacher.designation || "Instructor"}
+                      {teacher.designation || "Unspecified"}
                     </p>
                   </div>
                 </div>
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-[#86868b] font-medium">
-                  {teacher.department || "CS"}
+                  {teacher.department || "Unassigned"}
                 </span>
               </div>
 
@@ -167,7 +172,7 @@ export function TeacherDirectory() {
                 </div>
                 <div className="flex items-center gap-2">
                   <Calendar className="h-3.5 w-3.5 text-[#a855f7]" />
-                  <span>Joined: {teacher.join_date || "2023-01-01"}</span>
+                  <span>Joined: {teacher.join_date || "Not recorded"}</span>
                 </div>
               </div>
             </div>
@@ -181,7 +186,8 @@ export function TeacherDirectory() {
               </span>
             </div>
           </div>
-        ))}
+        ))
+        )}
       </div>
 
       {/* Modal: Add Faculty */}
@@ -229,6 +235,7 @@ export function TeacherDirectory() {
                   </label>
                   <input
                     type="email"
+                    required
                     placeholder="faculty@axiom.edu"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}

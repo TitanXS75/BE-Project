@@ -25,7 +25,7 @@ export function ExamGradeCenter() {
   const [newExamName, setNewExamName] = useState("");
   const [newExamClassId, setNewExamClassId] = useState("");
   const [newExamCourseId, setNewExamCourseId] = useState("");
-  const [newExamDate, setNewExamDate] = useState("2026-09-20");
+  const [newExamDate, setNewExamDate] = useState("");
   const [newTotalMarks, setNewTotalMarks] = useState("100");
   const [newPassMarks, setNewPassMarks] = useState("40");
   const [saveSuccess, setSaveSuccess] = useState(false);
@@ -82,10 +82,10 @@ export function ExamGradeCenter() {
 
     const created = await ErpApi.createExam({
       name: newExamName.trim(),
-      semester_id: "sem-1",
+      semester_id: "",
       class_id: newExamClassId,
       course_id: newExamCourseId,
-      exam_date: newExamDate,
+      exam_date: newExamDate || undefined,
       total_marks: parseFloat(newTotalMarks) || 100,
       pass_marks: parseFloat(newPassMarks) || 40,
     });
@@ -171,7 +171,12 @@ export function ExamGradeCenter() {
             Active Examinations ({exams.length})
           </span>
           <div className="flex flex-col gap-2">
-            {exams.map((ex) => {
+            {exams.length === 0 ? (
+              <div className="p-6 text-center text-xs text-[#86868b] border border-dashed border-white/10 rounded-2xl">
+                No examinations scheduled yet.
+              </div>
+            ) : (
+              exams.map((ex) => {
               const isSelected = ex.id === activeExam?.id;
               const matchedClass = classes.find((c) => c.id === ex.class_id);
               const matchedCourse = courses.find((c) => c.id === ex.course_id);
@@ -193,17 +198,18 @@ export function ExamGradeCenter() {
                     </span>
                   </div>
                   <div className="mt-3 flex items-center gap-2 text-[11px] text-[#86868b]">
-                    <span>{matchedClass?.name || "Class"}</span>
+                    <span>{matchedClass?.name || "Unassigned class"}</span>
                     <span>•</span>
-                    <span className="text-[#38bdf8]">{matchedCourse?.name || "Subject"}</span>
+                    <span className="text-[#38bdf8]">{matchedCourse?.name || "Unassigned course"}</span>
                   </div>
                   <div className="mt-2 text-[10px] text-[#86868b]/70 flex items-center gap-1">
                     <Calendar className="h-3 w-3" />
-                    <span>Date: {ex.exam_date || "2026-09-20"}</span>
+                    <span>Date: {ex.exam_date || "Date not set"}</span>
                   </div>
                 </button>
               );
-            })}
+            })
+            )}
           </div>
         </div>
 

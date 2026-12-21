@@ -10,7 +10,7 @@ export function NoticeBoardView() {
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [priority, setPriority] = useState<"low" | "normal" | "high" | "urgent">("normal");
-  const [publishedBy, setPublishedBy] = useState("Academic Affairs");
+  const [publishedBy, setPublishedBy] = useState("");
 
   useEffect(() => {
     loadNotices();
@@ -29,7 +29,7 @@ export function NoticeBoardView() {
       title: title.trim(),
       content: content.trim(),
       priority,
-      published_by: publishedBy.trim() || "Academic Dean Office",
+      published_by: publishedBy.trim() || "Unspecified",
     });
 
     setNotices((prev) => [created, ...prev]);
@@ -65,7 +65,12 @@ export function NoticeBoardView() {
 
       {/* Notices Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        {notices.map((notice) => (
+        {notices.length === 0 ? (
+          <div className="md:col-span-2 apple-card p-10 rounded-2xl border border-white/[0.08] text-center text-xs text-[#86868b]">
+            No notices published yet.
+          </div>
+        ) : (
+          notices.map((notice) => (
           <div
             key={notice.id}
             className="apple-card p-6 rounded-2xl border border-white/[0.08] flex flex-col justify-between"
@@ -101,11 +106,12 @@ export function NoticeBoardView() {
                 Authorized: <span className="text-white font-medium">{notice.published_by}</span>
               </span>
               <span className="text-emerald-400 font-semibold flex items-center gap-1">
-                <CheckCircle2 className="h-3 w-3" /> Live
+                <CheckCircle2 className="h-3 w-3" /> Published
               </span>
             </div>
           </div>
-        ))}
+        ))
+        )}
       </div>
 
       {/* Modal: Publish Notice */}

@@ -9,8 +9,8 @@ export function CalendarEventsView() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [startDate, setStartDate] = useState("2026-08-25T09:00");
-  const [endDate, setEndDate] = useState("2026-08-25T17:00");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
   const [eventType, setEventType] = useState<CalendarEvent["event_type"]>("academic");
 
   useEffect(() => {
@@ -82,7 +82,12 @@ export function CalendarEventsView() {
 
       {/* Events List */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-        {events.map((event) => {
+        {events.length === 0 ? (
+          <div className="md:col-span-2 lg:col-span-3 apple-card p-10 rounded-2xl border border-white/[0.08] text-center text-xs text-[#86868b]">
+            No events scheduled yet.
+          </div>
+        ) : (
+          events.map((event) => {
           const sDate = new Date(event.start_date);
           const formattedDate = sDate.toLocaleDateString("en-US", {
             month: "short",
@@ -127,11 +132,12 @@ export function CalendarEventsView() {
                 <span className="flex items-center gap-1">
                   <Clock className="h-3 w-3 text-[#0071e3]" /> Starts {formattedTime}
                 </span>
-                <span className="text-white/60 font-medium">Campus</span>
+                <span className="text-white/60 font-medium capitalize">{event.event_type}</span>
               </div>
             </div>
           );
-        })}
+        })
+        )}
       </div>
 
       {/* Modal: Add Event */}
@@ -182,6 +188,7 @@ export function CalendarEventsView() {
                   </label>
                   <input
                     type="datetime-local"
+                    required
                     value={startDate}
                     onChange={(e) => setStartDate(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl bg-[#1c1c1e] border border-white/10 text-white text-xs focus:outline-none focus:border-[#0071e3]"
@@ -193,6 +200,7 @@ export function CalendarEventsView() {
                   </label>
                   <input
                     type="datetime-local"
+                    required
                     value={endDate}
                     onChange={(e) => setEndDate(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl bg-[#1c1c1e] border border-white/10 text-white text-xs focus:outline-none focus:border-[#0071e3]"

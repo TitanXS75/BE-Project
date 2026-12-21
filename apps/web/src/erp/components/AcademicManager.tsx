@@ -60,7 +60,7 @@ export function AcademicManager() {
     e.preventDefault();
     if (!newClassName.trim()) return;
     const created = await ErpApi.createClass({
-      session_id: sessions[0]?.id || "sess-1",
+      session_id: sessions[0]?.id || "",
       name: newClassName.trim(),
       numeric_name: parseInt(newClassTier) || 10,
     });
@@ -76,7 +76,7 @@ export function AcademicManager() {
     const created = await ErpApi.createSection({
       class_id: activeClass.id,
       name: newSectionName.trim(),
-      room_number: newSectionRoom.trim() || "Room 101",
+      room_number: newSectionRoom.trim() || undefined,
       capacity: parseInt(newSectionCapacity) || 35,
     });
     setSections((prev) => [...prev, created]);
@@ -91,7 +91,7 @@ export function AcademicManager() {
     const created = await ErpApi.createCourse({
       class_id: activeClass.id,
       name: newCourseName.trim(),
-      code: newCourseCode.trim() || "CRS-101",
+      code: newCourseCode.trim(),
       credit_hours: parseFloat(newCourseCredits) || 3.0,
     });
     setCourses((prev) => [...prev, created]);
@@ -133,13 +133,13 @@ export function AcademicManager() {
           </div>
           <div>
             <span className="text-xs font-bold text-white">
-              {sessions.find((s) => s.is_current)?.name || "Academic Year 2026-2027"}
+              {sessions.find((s) => s.is_current)?.name || "No active academic session"}
             </span>
             <p className="text-[11px] text-[#86868b]">Active Academic Session</p>
           </div>
         </div>
         <span className="text-xs font-semibold text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full border border-emerald-500/20">
-          Status: Operational
+          {sessions.length > 0 ? "Session Configured" : "No Session Configured"}
         </span>
       </div>
 
@@ -151,7 +151,12 @@ export function AcademicManager() {
             Institutional Classes ({classes.length})
           </span>
           <div className="flex flex-col gap-2">
-            {classes.map((cls) => {
+            {classes.length === 0 ? (
+              <div className="p-6 text-center text-xs text-[#86868b] border border-dashed border-white/10 rounded-2xl">
+                No classes created yet.
+              </div>
+            ) : (
+              classes.map((cls) => {
               const isSelected = cls.id === activeClass?.id;
               const classSectionCount = sections.filter((s) => s.class_id === cls.id).length;
               const classCourseCount = courses.filter((c) => c.class_id === cls.id).length;
@@ -179,7 +184,8 @@ export function AcademicManager() {
                   </div>
                 </button>
               );
-            })}
+            })
+            )}
           </div>
         </div>
 
