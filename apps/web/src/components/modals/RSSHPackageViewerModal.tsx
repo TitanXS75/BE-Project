@@ -98,7 +98,7 @@ export function RSSHPackageViewerModal({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-base sm:text-lg font-bold text-white font-mono truncate max-w-full">
-                  {inspection?.package_file || `${slug}-2026.rssh`}
+                  {inspection?.package_file || `${slug}.rssh`}
                 </h2>
                 <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-[#30d158]/10 text-[#30d158] border border-[#30d158]/20 font-mono font-medium whitespace-nowrap">
                   <ShieldCheck className="h-3 w-3" />

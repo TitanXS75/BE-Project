@@ -58,6 +58,7 @@ interface StudentWorkspaceProps {
   onSelectAnswer: (qId: number, optionIdx: number) => void;
   onGenerateQuiz?: () => void;
   generatingQuiz?: boolean;
+  quizError?: string | null;
   onGradeQuizAttempt?: (res: QuizGradeResult) => void;
 
   // Teach-back Props
@@ -229,6 +230,7 @@ export function StudentWorkspace({
   onSelectAnswer,
   onGenerateQuiz,
   generatingQuiz,
+  quizError,
   onGradeQuizAttempt,
   teachBackConcept,
   setTeachBackConcept,
@@ -493,10 +495,10 @@ export function StudentWorkspace({
             </div>
           </div>
 
-          {quizGradeError && (
+          {(quizError || quizGradeError) && (
             <div className="p-4 rounded-2xl bg-[#ff453a]/10 border border-[#ff453a]/30 text-xs text-[#ff453a] flex items-center gap-2.5">
               <AlertCircle className="h-4 w-4 shrink-0" />
-              <span>{quizGradeError}</span>
+              <span>{quizError || quizGradeError}</span>
             </div>
           )}
 

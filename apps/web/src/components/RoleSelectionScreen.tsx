@@ -23,7 +23,7 @@ export function RoleSelectionScreen({
       badge: "Local-First Learning",
       badgeColor: "bg-[#0071e3]/15 text-[#0071e3] border-[#0071e3]/30",
       accentColor: "#0071e3",
-      image: "/assets/3d/role_student_3d.jpg",
+      image: "./assets/3d/role_student_3d.jpg",
       description:
         "Syllabus-grounded learning with strict zero hallucinations, Feynman teach-back evaluations, adaptive practice quizzes, and exam trend analytics.",
       features: [
@@ -42,7 +42,7 @@ export function RoleSelectionScreen({
       badge: "Pedagogy Tools",
       badgeColor: "bg-[#ff9f0a]/15 text-[#ff9f0a] border-[#ff9f0a]/30",
       accentColor: "#ff9f0a",
-      image: "/assets/3d/role_teacher_3d.jpg",
+      image: "./assets/3d/role_teacher_3d.jpg",
       description:
         "Curriculum document ingestion, Bloom's Taxonomy exam blueprint authoring, lecture slide keyframe generation, and portable .rssh exporter.",
       features: [
@@ -61,7 +61,7 @@ export function RoleSelectionScreen({
       badge: "Academic Operations",
       badgeColor: "bg-[#30d158]/15 text-[#30d158] border-[#30d158]/30",
       accentColor: "#30d158",
-      image: "/assets/3d/role_admin_3d.jpg",
+      image: "./assets/3d/role_admin_3d.jpg",
       description:
         "Comprehensive administrative ERP for managing student admissions, faculty appointments, roll-call attendance, grade sheets, and timetables.",
       features: [

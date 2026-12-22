@@ -1,0 +1,66 @@
+name: Axiom CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  web-and-desktop-checks:
+    name: Web Lint, Types, Tests & Desktop Syntax
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint apps/web
+        run: npm run lint --workspace=apps/web
+
+      - name: Typecheck apps/web
+        run: npx tsc -p apps/web/tsconfig.json --noEmit
+
+      - name: Run web design, icon, and config guard tests
+        run: node --test apps/web/tests/design_and_env.test.mjs
+
+      - name: Verify Electron main process syntax
+        run: |
+          node --check apps/desktop/src/main.js
+          node --check apps/desktop/src/preload.js
+          node --check apps/desktop/src/daemon.js
+
+  local-api-tests:
+    name: FastAPI Backend & Integrity Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run local API verification suites
+        working-directory: apps/local-api
+        env:
+          PYTHONPATH: "."
+        run: |
+          python tests/test_phase4.py
+          python tests/test_phase5.py
+          python tests/test_phase5_rssh_integrity.py
+          python tests/test_phase7_auth.py

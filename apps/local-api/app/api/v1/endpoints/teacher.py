@@ -1,13 +1,15 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from typing import Optional, List, Dict
 from pathlib import Path
 from app.config import settings
+from app.api.deps import require_session_for_mutation
 from app.ai.teacher.exam_builder import ExamPaperBuilder
 from app.ai.teacher.pyq_analyzer import PYQTrendAnalyzer
 from app.ai.teacher.slide_generator import LectureSlideGenerator
 from app.ai.llm_client import generate_json_completion
+from app.rag.packaging.packager import validate_package_id
 
 router = APIRouter()
 
@@ -48,7 +50,7 @@ class DocumentAnalysisRequest(BaseModel):
     cloud_model: Optional[str] = None
 
 
-@router.post("/question-papers", summary="Generate a balanced examination question paper")
+@router.post("/question-papers", summary="Generate a balanced examination question paper", dependencies=[Depends(require_session_for_mutation)])
 async def generate_question_paper(payload: QuestionPaperRequest):
     """Generates a complete exam question paper mapped to syllabus units and Bloom's taxonomy."""
     try:
@@ -67,7 +69,7 @@ async def generate_question_paper(payload: QuestionPaperRequest):
         raise HTTPException(status_code=500, detail=f"Failed to generate exam paper: {str(e)}")
 
 
-@router.post("/presentations", summary="Generate lecture presentation (.pptx file)")
+@router.post("/presentations", summary="Generate lecture presentation (.pptx file)", dependencies=[Depends(require_session_for_mutation)])
 async def generate_presentation_outline(payload: LectureSlidesRequest):
     """Generates structured presentation and exports a real .pptx PowerPoint file."""
     try:
@@ -87,7 +89,7 @@ async def generate_presentation_outline(payload: LectureSlidesRequest):
         raise HTTPException(status_code=500, detail=f"Failed to generate lecture presentation: {str(e)}")
 
 
-@router.post("/analyze-document", summary="Read and understand curriculum documents with AI")
+@router.post("/analyze-document", summary="Read and understand curriculum documents with AI", dependencies=[Depends(require_session_for_mutation)])
 async def analyze_curriculum_document(payload: DocumentAnalysisRequest):
     """Uses Cloud AI or local Ollama to read, extract key concepts, and summarize curriculum materials."""
     text = payload.document_text.strip()
@@ -140,7 +142,12 @@ async def download_teacher_material(subject_id: str, filename: str):
     if ".." in filename or "/" in filename or "\\" in filename:
         raise HTTPException(status_code=400, detail="Invalid filename format.")
 
-    subject_dir = settings.SUBJECTS_DIR / subject_id
+    try:
+        safe_subject_id = validate_package_id(subject_id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    subject_dir = settings.SUBJECTS_DIR / safe_subject_id
     materials_dir = subject_dir / "generated_materials"
     target_file = materials_dir / filename
 

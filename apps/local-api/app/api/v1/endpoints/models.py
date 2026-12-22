@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends
 from fastapi.responses import StreamingResponse
 import httpx
 import json
@@ -6,6 +6,7 @@ import time
 from pydantic import BaseModel
 from typing import Optional, List, Dict, Any
 from app.config import settings
+from app.api.deps import require_session_for_mutation
 from app.ai.ollama_detector import inspect_ollama_daemon, launch_ollama_daemon
 
 router = APIRouter()
@@ -220,7 +221,7 @@ async def get_ollama_status():
     return await inspect_ollama_daemon(timeout_sec=2.5)
 
 
-@router.post("/start-ollama", summary="Start local Ollama daemon service")
+@router.post("/start-ollama", summary="Start local Ollama daemon service", dependencies=[Depends(require_session_for_mutation)])
 async def start_ollama():
     """Attempts to spawn and launch the local Ollama background service."""
     return await launch_ollama_daemon()
@@ -241,7 +242,7 @@ async def list_local_models():
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/pull", summary="Pull a model from Ollama with progress stream")
+@router.post("/pull", summary="Pull a model from Ollama with progress stream", dependencies=[Depends(require_session_for_mutation)])
 async def pull_model(payload: ModelPullRequest):
     """Streams pull progress from Ollama to the client."""
     async def event_generator():
@@ -265,7 +266,7 @@ async def pull_model(payload: ModelPullRequest):
     return StreamingResponse(event_generator(), media_type="text/event-stream")
 
 
-@router.delete("/delete", summary="Delete a locally installed Ollama model")
+@router.delete("/delete", summary="Delete a locally installed Ollama model", dependencies=[Depends(require_session_for_mutation)])
 async def delete_model(payload: ModelDeleteRequest):
     """Deletes an installed model from local Ollama storage."""
     try:

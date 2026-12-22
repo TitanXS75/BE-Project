@@ -18,13 +18,17 @@ import {
   IdCard
 } from "lucide-react";
 import { AppleLoader } from "./ui/AppleLoader";
+import { loginLocalAccount, registerLocalAccount, setStoredAuthToken } from "@/lib/api";
+import { isSupabaseConfigured, supabase } from "@/erp/supabase";
 
 export interface AuthUser {
+  id?: string;
   name: string;
   email: string;
   role: "student" | "teacher" | "admin";
   idNumber?: string;
   department?: string;
+  provider?: "local" | "supabase";
 }
 
 interface AuthScreenProps {
@@ -93,11 +97,12 @@ export function AuthScreen({
 
   const currentTheme = roleThemes[role];
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
 
-    if (!emailOrId.trim()) {
+    const identifier = emailOrId.trim();
+    if (!identifier) {
       setErrorMsg("Please enter your institutional email or identification ID.");
       return;
     }
@@ -124,30 +129,116 @@ export function AuthScreen({
 
     setIsSubmitting(true);
 
-    setTimeout(() => {
-      setIsSubmitting(false);
-      const derivedName =
-        fullName.trim() ||
-        emailOrId.trim().split("@")[0] ||
-        (role === "student" ? "Student" : role === "teacher" ? "Faculty" : "Administrator");
-      const user: AuthUser = {
-        name: derivedName,
-        email: emailOrId.trim(),
-        role: role,
-        idNumber: idNumber.trim() || undefined,
-        department: department.trim() || undefined
-      };
+    try {
+      let verifiedUser: AuthUser;
+
+      if (isSupabaseConfigured && supabase) {
+        if (authMode === "signup") {
+          const { data, error } = await supabase.auth.signUp({
+            email: identifier,
+            password,
+            options: {
+              data: {
+                full_name: fullName.trim(),
+                role,
+                id_number: idNumber.trim() || undefined,
+                department: department.trim() || undefined
+              }
+            }
+          });
+          if (error) {
+            throw new Error(error.message);
+          }
+          if (!data.session) {
+            setErrorMsg("Account created. Please confirm your email address, then sign in.");
+            return;
+          }
+          setStoredAuthToken(data.session.access_token, rememberDevice);
+          verifiedUser = {
+            id: data.user?.id,
+            name: fullName.trim(),
+            email: data.user?.email || identifier,
+            role,
+            idNumber: idNumber.trim() || undefined,
+            department: department.trim() || undefined,
+            provider: "supabase"
+          };
+        } else {
+          const { data, error } = await supabase.auth.signInWithPassword({
+            email: identifier,
+            password
+          });
+          if (error || !data.user || !data.session) {
+            throw new Error(error?.message || "Invalid email or password.");
+          }
+          const metadata = (data.user.user_metadata || {}) as Record<string, string | undefined>;
+          const accountRole = metadata.role as AuthUser["role"] | undefined;
+          if (accountRole && accountRole !== role) {
+            await supabase.auth.signOut();
+            throw new Error(`This account is registered under the ${accountRole} workspace role. Switch roles to sign in.`);
+          }
+          setStoredAuthToken(data.session.access_token, rememberDevice);
+          verifiedUser = {
+            id: data.user.id,
+            name: metadata.full_name || data.user.email?.split("@")[0] || identifier,
+            email: data.user.email || identifier,
+            role: accountRole || role,
+            idNumber: metadata.id_number,
+            department: metadata.department,
+            provider: "supabase"
+          };
+        }
+      } else {
+        const response =
+          authMode === "signup"
+            ? await registerLocalAccount({
+                full_name: fullName.trim(),
+                email: identifier,
+                password,
+                role,
+                id_number: idNumber.trim() || undefined,
+                department: department.trim() || undefined,
+                remember_device: rememberDevice
+              })
+            : await loginLocalAccount({
+                email: identifier,
+                password,
+                role,
+                remember_device: rememberDevice
+              });
+
+        verifiedUser = {
+          id: response.user.id,
+          name: response.user.name,
+          email: response.user.email,
+          role: response.user.role,
+          idNumber: response.user.idNumber,
+          department: response.user.department,
+          provider: "local"
+        };
+      }
 
       if (rememberDevice) {
         try {
-          localStorage.setItem("axiom_authenticated_user", JSON.stringify(user));
+          localStorage.setItem("axiom_authenticated_user", JSON.stringify(verifiedUser));
+        } catch {
+          // ignore
+        }
+      } else {
+        try {
+          localStorage.removeItem("axiom_authenticated_user");
         } catch {
           // ignore
         }
       }
 
-      onAuthSuccess(user);
-    }, 500);
+      onAuthSuccess(verifiedUser);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Authentication failed. Please try again.";
+      setErrorMsg(message);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const roleSwitchOptions = [
@@ -219,7 +310,7 @@ export function AuthScreen({
               {/* 3D Visual Asset Showcase (Consistent size in signin & signup) */}
               <div className="w-full h-36 sm:h-48 lg:h-56 rounded-2xl bg-black/60 border border-white/[0.08] relative overflow-hidden flex items-center justify-center p-3 shadow-inner group">
                 <img
-                  src="/assets/3d/auth_security_3d.jpg"
+                  src="./assets/3d/auth_security_3d.jpg"
                   alt="Axiom Security Shield"
                   className="max-h-[110px] sm:max-h-full max-w-full object-contain rounded-xl drop-shadow-2xl group-hover:scale-105 transition-transform duration-500"
                 />
@@ -574,7 +665,11 @@ export function AuthScreen({
             <div className="pt-4 border-t border-white/[0.06] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-[#86868b]">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="h-4 w-4 text-[#30d158] shrink-0" />
-                <span>Zero telemetry. Relational data stored locally in subject.db.</span>
+                <span>
+                  {isSupabaseConfigured
+                    ? "Connected to Supabase Auth and synced ERP database."
+                    : "Zero telemetry. Salted PBKDF2 credentials stored locally in app.db."}
+                </span>
               </div>
               <span className="font-mono text-[11px] self-end sm:self-auto">Axiom v2.4</span>
             </div>

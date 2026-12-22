@@ -89,6 +89,7 @@ async function ensureBackendRunning(projectRoot) {
           ...process.env,
           PYTHONUNBUFFERED: '1',
           AXIOM_AIR_GAPPED: '1',
+          AXIOM_ALLOW_FILE_ORIGIN: '1',
         },
       }
     );

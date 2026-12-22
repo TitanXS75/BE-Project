@@ -1,10 +1,11 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel
 from typing import Optional, List, Dict, Any
 import uuid
 import json
 import aiosqlite
 from app.config import settings
+from app.api.deps import require_session_for_mutation
 from app.db.connection import init_app_database
 from app.ai.student.quiz_generator import QuizGenerator
 from app.ai.student.teach_back import TeachBackEvaluator
@@ -67,7 +68,7 @@ async def generate_quiz(payload: QuizGenerationRequest):
         raise HTTPException(status_code=500, detail=f"Failed to generate quiz: {str(e)}")
 
 
-@router.post("/quizzes/grade", summary="Grade submitted quiz answers")
+@router.post("/quizzes/grade", summary="Grade submitted quiz answers", dependencies=[Depends(require_session_for_mutation)])
 async def grade_quiz(payload: QuizGradeRequest):
     """Grades student answers, computes diagnostic feedback, and records attempt in SQLite."""
     try:
@@ -108,7 +109,7 @@ async def grade_quiz(payload: QuizGradeRequest):
         raise HTTPException(status_code=500, detail=f"Failed to grade quiz: {str(e)}")
 
 
-@router.post("/teach-back/evaluate", summary="Evaluate student explanation using Feynman technique")
+@router.post("/teach-back/evaluate", summary="Evaluate student explanation using Feynman technique", dependencies=[Depends(require_session_for_mutation)])
 async def evaluate_teach_back(payload: TeachBackEvaluationRequest):
     """Assesses student grasp against curriculum truth and identifies misconceptions."""
     try:
@@ -127,7 +128,7 @@ async def evaluate_teach_back(payload: TeachBackEvaluationRequest):
         raise HTTPException(status_code=500, detail=f"Failed to evaluate teach-back: {str(e)}")
 
 
-@router.post("/study-plan", summary="Generate adaptive study schedule")
+@router.post("/study-plan", summary="Generate adaptive study schedule", dependencies=[Depends(require_session_for_mutation)])
 async def create_study_plan(payload: StudyPlanRequest):
     """Generates day-by-day revision schedule with milestones."""
     try:

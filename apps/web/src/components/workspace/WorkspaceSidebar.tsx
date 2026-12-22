@@ -54,6 +54,12 @@ interface WorkspaceSidebarProps {
   onReturnFromErp?: () => void;
   isMobileOpen?: boolean;
   onCloseMobile?: () => void;
+  authenticatedUser?: {
+    name: string;
+    email: string;
+    idNumber?: string;
+    role: "student" | "teacher" | "admin";
+  } | null;
 }
 
 export function WorkspaceSidebar({
@@ -72,6 +78,7 @@ export function WorkspaceSidebar({
   onReturnFromErp,
   isMobileOpen = false,
   onCloseMobile,
+  authenticatedUser = null,
 }: WorkspaceSidebarProps) {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const effectiveCollapsed = isCollapsed && !isMobileOpen;
@@ -183,14 +190,16 @@ export function WorkspaceSidebar({
               <div className={`h-9 w-9 rounded-xl flex items-center justify-center border ${roleInfo.iconBg}`}>
                 {roleInfo.icon}
               </div>
-              <div>
+              <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-bold text-white">
-                    {roleInfo.title}
+                  <span className="text-xs font-bold text-white truncate">
+                    {authenticatedUser?.name || roleInfo.title}
                   </span>
                 </div>
-                <p className="text-[11px] text-[#86868b]">
-                  {roleInfo.subtitle}
+                <p className="text-[11px] text-[#86868b] truncate">
+                  {authenticatedUser
+                    ? authenticatedUser.idNumber || authenticatedUser.email
+                    : roleInfo.subtitle}
                 </p>
               </div>
             </div>

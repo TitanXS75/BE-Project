@@ -16,6 +16,7 @@ import {
 import {
   CloudAiConfig,
   API_BASE_URL,
+  getAuthHeaders,
   uploadDocument,
   listDocuments,
   generateExamPaper,
@@ -196,7 +197,7 @@ export function TeacherWorkspace({
     try {
       const res = await fetch(`${API_BASE_URL}/teacher/analyze-document`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({
           subject_id: subjectSlug,
           document_name: `${activeSubject.replace(/\s+/g, "_")}_Curriculum_Notes.txt`,
@@ -276,7 +277,7 @@ export function TeacherWorkspace({
     try {
       const res = await fetch(`${API_BASE_URL}/teacher/presentations`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({
           subject_id: subjectSlug,
           unit_title: activeUnit,
@@ -291,7 +292,8 @@ export function TeacherWorkspace({
         const data = await res.json();
         setSlidesResult(data);
       } else {
-        throw new Error("Slides generation failed");
+        const errBody = await res.json().catch(() => ({}));
+        throw new Error(errBody.detail || "Slides generation failed");
       }
     } catch (err: any) {
       setSlidesError(err.message || "Failed to generate slides. Ensure the backend is running.");

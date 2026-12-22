@@ -1,23 +1,23 @@
 AXIOM PLATFORM - REMAINING WORK & PHASE AUDIT
-Updated: 2026-12-21 (HEAD: 459bf84)
+Updated: 2026-12-22 (HEAD: d673878 + Part 7 working tree)
 Repository: d:\BE-Project
 ================================================================================
 
 SUMMARY
 -------
-Parts 1, 2, 3, 4 (working tree), 5 items 2-5 (working tree), and 6 (working
-tree), the ERP zero-mock purge (577f3a7), and the CSS stacking / overlap fixes
-(459bf84) are completed. This updated audit records everything still remaining
-across real .rssh course content compilation, real authentication & Supabase
-ERP backend, production assets/installer builds, and automated tests.
+Parts 1, 2, 3, 4, 5 items 2-5, 6, and 7 (working tree), the ERP zero-mock
+purge (577f3a7), and the CSS stacking / overlap fixes (459bf84) are completed.
+This updated audit records everything still remaining across real .rssh course
+content compilation, connecting a live Supabase project / storage bucket using
+the new `.env.example` templates, production assets/installer builds, and
+automated frontend/CI tests.
 
-Verification Status as of 2026-12-21:
+Verification Status as of 2026-12-22:
 - apps/web ESLint (`npm run lint --workspace=apps/web`): Passing
 - apps/web TypeScript (`npx tsc -p apps/web/tsconfig.json --noEmit`): Passing
-- apps/desktop JS syntax (`node --check main.js`, `preload.js`): Passing
-- apps/local-api tests: Passing (`test_phase2.py`, `test_phase3.py`,
-  `test_phase4.py` [re-run after Part 6], `test_phase5.py`,
-  `test_phase5_rssh_integrity.py` [re-run after Part 6])
+- apps/desktop JS syntax (`node --check main.js`, `daemon.js`): Passing
+- apps/local-api tests: Passing (`test_phase7_auth.py`, `test_phase4.py`,
+  `test_phase5.py`, `test_phase5_rssh_integrity.py`)
 - Production build (`apps/web/dist`) & Electron installer: NOT rebuilt yet
   (pending explicit permission per AGENTS.md)
 
@@ -278,43 +278,66 @@ PART 6: REMAINING HARDCODED / FAKE FALLBACK STRAGGLERS [COMPLETED - WORKING TREE
 
 
 ================================================================================
-PART 7: AUTHENTICATION, SECURITY & REAL ERP BACKEND [OPEN]
+PART 7: AUTHENTICATION, SECURITY & REAL ERP BACKEND [COMPLETED - WORKING TREE]
 ================================================================================
 
-1. [OPEN] Client-Side Simulated Login in `AuthScreen.tsx`
-   - Lines 127-148: Submit runs a 500ms `setTimeout()` and saves the user object
-     directly in `localStorage` (`axiom_authenticated_user`) with zero password
-     verification or backend session. Needs real auth (local SQLite hashed-user
-     auth for offline mode and/or Supabase Auth when online).
+1. [DONE] Real Local SQLite Auth & Optional Supabase Auth in `AuthScreen.tsx`
+   - Added `users` and `user_sessions` tables in `apps/local-api/app/db/schema.py`
+     and salted PBKDF2-SHA256 (260,000 iterations) + SHA-256 session-token
+     repository in `apps/local-api/app/db/auth_repository.py`.
+   - Added `/api/v1/auth` endpoints (`status`, `register`, `login`, `me`,
+     `logout`) in `apps/local-api/app/api/v1/endpoints/auth.py`.
+   - Replaced the 500ms `setTimeout()` simulated login in
+     `apps/web/src/components/AuthScreen.tsx` with real local FastAPI SQLite
+     auth (and live Supabase Auth when `VITE_SUPABASE_URL` /
+     `VITE_SUPABASE_ANON_KEY` are configured).
+   - Wired bearer token helpers (`getAuthHeaders`, `loginLocalAccount`,
+     `registerLocalAccount`, `logoutAuthSession`) in `apps/web/src/lib/api.ts`
+     and real session revocation on logout in `apps/web/src/app/page.tsx`.
 
-2. [OPEN] Supabase ERP Schema, Migrations, RLS & Environment Config Missing
-   - No `.sql` schema/migration files, Row Level Security (RLS) policies, or
-     `.env.example` exist in the repository.
-   - Without `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`, the ERP portal
-     only stores data in a single browser's `localStorage`.
+2. [DONE - TEMPLATES READY] Supabase ERP Schema, RLS & `.env.example` Config
+   - Split Supabase SQL into 7 topic-wise migration files under
+     `supabase/migrations/` (`001_extensions_and_auth_profiles.sql` through
+     `007_rls_policies.sql`) plus `supabase/README.md` with execution order.
+   - Added `.env.example`, `apps/web/.env.example`, and
+     `apps/local-api/.env.example` with placeholder keys for Supabase, storage
+     bucket credentials, Ollama, API hardening, and optional cloud LLM keys.
+   - Note: Provisioning a live Supabase project / object storage bucket and
+     filling real `.env` secrets remains an external deployment step.
 
-3. [OPEN] Backend Production Hardening
-   - `apps/local-api/app/config.py`: `DEBUG: bool = True` by default.
-   - Add packaged Electron origin / configurable CORS origins if needed under
-     `file://` and add explicit local session/token protection on mutating routes.
+3. [DONE] Backend Production Hardening
+   - `apps/local-api/app/config.py`: `DEBUG` now defaults to `False`, added
+     `.env` loading (`SettingsConfigDict`), configurable `AXIOM_CORS_ORIGINS`,
+     `AXIOM_ALLOW_FILE_ORIGIN` (enabled by `apps/desktop/src/daemon.js`),
+     `AXIOM_DISABLE_DOCS`, `AXIOM_REQUIRE_AUTH`, and `AXIOM_LOCAL_API_TOKEN`.
+   - `apps/local-api/app/main.py`: Initialized `app.db` on startup, respected
+     `DISABLE_DOCS`, and added `X-Content-Type-Options`, `X-Frame-Options`, and
+     `Referrer-Policy` security headers middleware.
+   - `apps/local-api/app/api/deps.py`: Added `require_session_for_mutation`
+     guard on mutating endpoints in `packages.py`, `documents.py`, `models.py`,
+     `student.py`, and `teacher.py` (accepts Bearer session token or
+     `X-Axiom-Local-Token` when `AXIOM_REQUIRE_AUTH=true`).
+   - Updated `apps/desktop/src/main.js` to forward `X-Axiom-Local-Token` when
+     configured in the environment.
+   - Covered by `apps/local-api/tests/test_phase7_auth.py`.
 
 
 ================================================================================
-PART 8: BUILD, ASSETS, DESKTOP INSTALLER, TESTS & REPO HYGIENE [OPEN]
+PART 8: BUILD, ASSETS, DESKTOP INSTALLER, TESTS & REPO HYGIENE [MOSTLY DONE - BUILDS PENDING APPROVAL]
 ================================================================================
 
-1. [OPEN] Rebuild Stale Frontend Bundle (`apps/web/dist`)
+1. [OPEN - APPROVAL REQUIRED] Rebuild Stale Frontend Bundle (`apps/web/dist`)
    - Current `apps/web/dist/index.html` still references `/assets/...` (not
      `./assets/...` for Electron `file://`), uses `w-screen`, and its compiled
      JS still contains old purged fake ERP strings.
    - Requires explicit permission before running `npm run build --workspace=apps/web`.
 
-2. [OPEN] Regenerate Invalid Web Favicons
-   - `apps/web/public/favicon.ico` and `apps/web/public/favicon.png` currently
-     contain raw JPEG bytes (`FF D8 FF E0`), not valid ICO/PNG headers. Regenerate
-     real ICO/PNG files (e.g., from `apps/desktop/assets/icon.ico` & `icon.png`).
+2. [DONE] Regenerate Invalid Web Favicons
+   - Replaced the raw-JPEG `apps/web/public/favicon.ico` and `favicon.png` with
+     valid multi-resolution ICO (`00 00 01 00`) and PNG (`89 50 4E 47`) assets
+     from `apps/desktop/assets/`. Covered by `design_and_env.test.mjs`.
 
-3. [OPEN] Build & Smoke-Test Windows Desktop Installer (`apps/desktop`)
+3. [OPEN - APPROVAL REQUIRED] Build & Smoke-Test Windows Desktop Installer (`apps/desktop`)
    - Package `Axiom-Setup-1.0.0.exe` and portable zip via `npm run package:desktop`
      (only when explicitly approved).
    - Run full Windows smoke test: launch app, verify silent FastAPI daemon start,
@@ -323,25 +346,116 @@ PART 8: BUILD, ASSETS, DESKTOP INSTALLER, TESTS & REPO HYGIENE [OPEN]
    - Host compiled installer (e.g., GitHub Releases) so `DownloadScreen.tsx`
      provides a working direct download.
 
-4. [OPEN] Local Ollama Model Setup & First-Run Experience
-   - Document and optionally automate checking/pulling required local models
-     (`all-minilm` for embeddings + RAM-appropriate chat model like
-     `qwen2.5-coder:7b`).
+4. [DONE] Local Ollama Model Setup & First-Run Experience
+   - Added `scripts/setup_ollama.ps1` (checks Ollama CLI, daemon status,
+     `all-minilm`, RAM-matched chat model, optional `-Pull` flag).
+   - Updated `run.md` to match the real Vite + React 19 stack, local SQLite
+     auth, `.env` templates, topic-wise Supabase migrations, Ollama setup, and
+     `scripts/build_rssh.py`.
 
-5. [OPEN] Automated Testing & CI
-   - `apps/local-api`: `.rssh` SHA-256 verification, zip-slip rejection,
-     DOCX/PPTX extraction, embedding alignment/opt-in fallback, and
-     `scripts/build_rssh.py` CLI round-trip are covered in
-     `tests/test_phase5_rssh_integrity.py`; `exam_builder` empty-unit /
-     unmatched-unit rejection, clean `.docx` headers, HTTP `400` response, and
-     `get_curriculum` 0-chunk accuracy are now covered in `tests/test_phase4.py`.
-   - `apps/web`: Zero automated tests exist (no Vitest/Jest/Playwright specs).
-   - No `.github/workflows` CI pipeline for lint, typecheck, and backend pytest.
+5. [DONE - E2E UI SPECS OPTIONAL] Automated Testing & CI
+   - `apps/local-api`: Covered by `test_api.py`, `test_langchain_integration.py`,
+     `test_phase2.py`, `test_phase3.py`, `test_phase4.py`, `test_phase5.py`,
+     `test_phase5_rssh_integrity.py`, and `test_phase7_auth.py`.
+   - `apps/web`: Added `apps/web/tests/design_and_env.test.mjs` (`node --test`)
+     verifying valid ICO/PNG headers, no arrows/emojis in UI, empty
+     `INITIAL_ERP_DATA`, topic-wise Supabase migrations, `.env.example`
+     templates, Electron-safe relative asset paths, and Python dependencies.
+     (Browser Playwright/Vitest interaction specs remain optional.)
+   - Added `.github/workflows/ci.yml` running web lint, TypeScript check, guard
+     tests, Electron JS syntax check, and FastAPI backend tests.
 
-6. [OPEN] Repository Hygiene & Docs Sync
-   - Reconcile `REMAINING_PHASES_ROADMAP.md` (currently claims SHA-256 manifest
-     and 100% completion on items still open above).
-   - Clean up deleted Word temp lockfile `~$iom_Project_Review_Guide.docx` and
-     decide whether `Axiom_Project_Review_Guide.pdf` belongs in git or `.gitignore`.
-   - Add root `.env.example` documenting `VITE_SUPABASE_URL`,
-     `VITE_SUPABASE_ANON_KEY`, `OLLAMA_BASE_URL`, and optional API keys.
+6. [DONE] Repository Hygiene & Docs Sync
+   - Reconciled `REMAINING_PHASES_ROADMAP.md` with verified repository status.
+   - Root `.env.example` (plus `apps/web/.env.example` and
+     `apps/local-api/.env.example`) created documenting `VITE_SUPABASE_URL`,
+     `VITE_SUPABASE_ANON_KEY`, storage bucket keys, `OLLAMA_BASE_URL`,
+     hardening flags, and optional cloud API keys.
+
+
+================================================================================
+PART 9: FINAL WHOLE-PROJECT OFFLINE AUDIT & HARDENING [COMPLETED - WORKING TREE]
+================================================================================
+
+1. [DONE] Python Dependency Files Completed & Cleaned
+   - Added missing runtime dependencies (`lancedb`, `pyarrow`, `psutil`) to both
+     root `requirements.txt` and `apps/local-api/requirements.txt`.
+   - Removed stale emojis and "Next.js 16" comments from root `requirements.txt`,
+     updating setup instructions for Vite + React 19, `scripts/setup_ollama.ps1`,
+     and `all-minilm`.
+   - Simplified `.github/workflows/ci.yml` to install strictly from
+     `requirements.txt`.
+
+2. [DONE] Electron `file://` Asset Path Fixes & Starter Cleanup
+   - Converted leading-slash `/assets/3d/...` paths to `./assets/3d/...` in
+     `AuthScreen.tsx` and `RoleSelectionScreen.tsx` so bundled Electron `file://`
+     builds (`base: "./"`) load images reliably.
+   - Removed unused Next.js starter SVGs (`next.svg`, `vercel.svg`, `file.svg`,
+     `globe.svg`, `window.svg`) from `apps/web/public/`.
+
+3. [DONE] Remaining Fallback, Auth Header & Path-Traversal Fixes
+   - `apps/web/src/app/page.tsx`: Removed hardcoded fallback quiz questions in
+     `handleGenerateQuiz` (now clears questions and shows an honest `quizError`
+     banner in `StudentWorkspace`), deduplicated initial `fetchActiveSubjects()`
+     call, added session restore via `fetchCurrentAuthUser()`, passed
+     `authenticatedUser` to `WorkspaceSidebar`, attached `getAuthHeaders()` to
+     `/chat/stream` and `/student/teach-back/evaluate`, and fixed
+     `onCreateNewSubject` `.rssh` filename slug.
+   - `apps/web/src/components/teacher/TeacherWorkspace.tsx`: Attached
+     `getAuthHeaders()` to `/teacher/analyze-document` and
+     `/teacher/presentations`, and surfaced backend `detail` error text.
+   - `apps/web/src/lib/api.ts`: Removed fake-positive offline key validation
+     fallback in `validateCloudApiKey` and added `getAuthHeaders()` to
+     `generateAdaptiveQuiz`.
+   - Removed `-2026.rssh` suffixes in `packages.py`, `RSSHPackageViewerModal.tsx`,
+     and `StudentWelcomeHub.tsx`.
+   - Added `validate_package_id()` checks to `documents.py` (`list_documents`),
+     `teacher.py` (`download_teacher_material`), and `packages.py`
+     (`get_curriculum`, `inspect_package`).
+
+4. [DONE] Expanded Regression Guard Tests
+   - Extended `apps/web/tests/design_and_env.test.mjs` to check for
+     Electron-safe relative asset paths, verify every referenced `assets/3d/*`
+     file exists on disk, and verify core RAG/diagnostics packages are declared
+     in both `requirements.txt` files.
+
+
+================================================================================
+COMPLETE REMAINING REQUIREMENTS CHECKLIST (TO BE 100% PRODUCTION-READY)
+================================================================================
+
+A. REAL BACKEND & CLOUD CREDENTIALS (Excluded from offline work - Optional)
+   [ ] Provision a live Supabase project and execute topic-wise SQL migrations
+       `supabase/migrations/001` through `007` in order (`supabase/README.md`).
+   [ ] Copy `.env.example`, `apps/web/.env.example`, and
+       `apps/local-api/.env.example` to `.env` and fill in real credentials:
+       - `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (leave blank for offline
+         local SQLite auth/ERP mode)
+       - `STORAGE_BUCKET_KEY`, `STORAGE_BUCKET_SECRET`, bucket name/endpoint/region
+         for hosting `.rssh` archives and desktop installers
+       - Optional cloud LLM API keys (`GEMINI_API_KEY`, `OPENAI_API_KEY`, etc.)
+       - Optional production hardening flags (`AXIOM_REQUIRE_AUTH=true`,
+         `AXIOM_LOCAL_API_TOKEN`, `AXIOM_DISABLE_DOCS=true`, `AXIOM_CORS_ORIGINS`)
+
+B. REAL COURSE CONTENT & LOCAL AI RUNTIME
+   [ ] Install Ollama and run `.\scripts\setup_ollama.ps1 -Pull` to download
+       `all-minilm` (embeddings) and a RAM-matched local chat model.
+   [ ] Collect real university syllabus PDFs/DOCX/PPTX/PYQs and compile verified
+       `.rssh` archives using `scripts/build_rssh.py --verify`.
+
+C. PRODUCTION BUILDS & PACKAGING (Approval Required per AGENTS.md)
+   [ ] Run `npm run build:web` to refresh stale `apps/web/dist` with Parts 4-9
+       fixes and Electron-safe `./assets/*` paths.
+   [ ] Run `npm run package:desktop` to build `Axiom-Setup-1.0.0.exe` and
+       portable zip, perform Windows smoke test (daemon launch, offline `file://`
+       render, `.rssh` double-click import), and upload installer to release
+       hosting so `DownloadScreen.tsx` serves a live binary.
+
+D. OPTIONAL POLISH & FUTURE IMPROVEMENTS
+   [ ] Self-host Google Fonts (`Plus Jakarta Sans`, `Space Grotesk`,
+       `JetBrains Mono`) in `apps/web/public/fonts/` for 100% offline typography.
+   [ ] Add Playwright or Vitest browser E2E specs for interactive user flows.
+   [ ] Enable `AXIOM_REQUIRE_AUTH=true` in production desktop launcher once
+       `AXIOM_LOCAL_API_TOKEN` generation/injection is wired at startup in
+       `apps/desktop/src/main.js` and `daemon.js` (token forwarding is already
+       implemented).

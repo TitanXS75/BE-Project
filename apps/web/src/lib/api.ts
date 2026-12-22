@@ -19,6 +19,152 @@ export const API_BASE_URL =
   (import.meta as any).env?.VITE_API_URL ||
   "http://127.0.0.1:8000/api/v1";
 
+const SESSION_TOKEN_STORAGE_KEY = "axiom_session_token";
+
+export interface AuthUserPayload {
+  id?: string;
+  name: string;
+  email: string;
+  role: "student" | "teacher" | "admin";
+  idNumber?: string;
+  department?: string;
+  createdAt?: string;
+}
+
+export interface AuthSessionResponse {
+  user: AuthUserPayload;
+  token: string;
+  expires_at: string;
+  provider: "local" | "supabase";
+}
+
+export function getStoredAuthToken(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return (
+      window.localStorage.getItem(SESSION_TOKEN_STORAGE_KEY) ||
+      window.sessionStorage.getItem(SESSION_TOKEN_STORAGE_KEY)
+    );
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredAuthToken(token: string | null, remember: boolean = true): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(SESSION_TOKEN_STORAGE_KEY);
+    window.sessionStorage.removeItem(SESSION_TOKEN_STORAGE_KEY);
+    if (token) {
+      if (remember) {
+        window.localStorage.setItem(SESSION_TOKEN_STORAGE_KEY, token);
+      } else {
+        window.sessionStorage.setItem(SESSION_TOKEN_STORAGE_KEY, token);
+      }
+    }
+  } catch {
+    // Ignore storage access errors in restricted frames
+  }
+}
+
+export function getAuthHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  const token = getStoredAuthToken();
+  if (token) {
+    return { Authorization: `Bearer ${token}`, ...extra };
+  }
+  return { ...extra };
+}
+
+export async function loginLocalAccount(payload: {
+  email: string;
+  password: string;
+  role: "student" | "teacher" | "admin";
+  remember_device?: boolean;
+}): Promise<AuthSessionResponse> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE_URL}/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+  } catch {
+    throw new Error("Local API server is unreachable. Start apps/local-api on port 8000 and try again.");
+  }
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.detail || "Unable to sign in with the provided credentials.");
+  }
+  setStoredAuthToken(data.token, payload.remember_device ?? true);
+  return data as AuthSessionResponse;
+}
+
+export async function registerLocalAccount(payload: {
+  full_name: string;
+  email: string;
+  password: string;
+  role: "student" | "teacher" | "admin";
+  id_number?: string;
+  department?: string;
+  remember_device?: boolean;
+}): Promise<AuthSessionResponse> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE_URL}/auth/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+  } catch {
+    throw new Error("Local API server is unreachable. Start apps/local-api on port 8000 and try again.");
+  }
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.detail || "Unable to create account.");
+  }
+  setStoredAuthToken(data.token, payload.remember_device ?? true);
+  return data as AuthSessionResponse;
+}
+
+export async function fetchCurrentAuthUser(): Promise<AuthSessionResponse | null> {
+  const token = getStoredAuthToken();
+  if (!token) return null;
+  try {
+    const res = await fetch(`${API_BASE_URL}/auth/me`, {
+      headers: getAuthHeaders()
+    });
+    if (!res.ok) {
+      setStoredAuthToken(null);
+      return null;
+    }
+    const data = await res.json();
+    return {
+      user: data.user,
+      token,
+      expires_at: data.expires_at,
+      provider: data.provider || "local"
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function logoutAuthSession(): Promise<void> {
+  const token = getStoredAuthToken();
+  try {
+    if (token) {
+      await fetch(`${API_BASE_URL}/auth/logout`, {
+        method: "POST",
+        headers: getAuthHeaders()
+      }).catch(() => {});
+    }
+  } finally {
+    setStoredAuthToken(null);
+  }
+}
+
 export interface SystemStatus {
   api_status: string;
   ollama: OllamaDiagnostics;
@@ -154,10 +300,10 @@ export async function validateCloudApiKey(
       }
     }
     return {
-      valid: apiKey.trim().length > 15,
+      valid: false,
       provider,
       model,
-      latency_ms: 120
+      error: "Local API server is unreachable to validate this API key. Start apps/local-api and try again."
     };
   }
 }
@@ -192,7 +338,8 @@ export async function fetchOllamaStatus(): Promise<OllamaDiagnostics> {
 
 export async function startOllamaDaemon(): Promise<{ status: string; message?: string; error?: string }> {
   const res = await fetch(`${API_BASE_URL}/models/start-ollama`, {
-    method: "POST"
+    method: "POST",
+    headers: getAuthHeaders()
   });
   if (!res.ok) throw new Error("Failed to start Ollama daemon");
   return res.json();
@@ -342,7 +489,7 @@ export async function generateAdaptiveQuiz(payload: {
 }): Promise<any> {
   const res = await fetch(`${API_BASE_URL}/student/quizzes/generate`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: getAuthHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify(payload)
   });
   if (!res.ok) throw new Error("Failed to generate quiz");
@@ -357,7 +504,7 @@ export async function gradeQuizAttempt(payload: {
 }): Promise<QuizGradeResult> {
   const res = await fetch(`${API_BASE_URL}/student/quizzes/grade`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: getAuthHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify(payload)
   });
   if (!res.ok) throw new Error("Failed to grade quiz attempt");
@@ -383,7 +530,7 @@ export async function generateStudyPlan(payload: {
 }): Promise<any> {
   const res = await fetch(`${API_BASE_URL}/student/study-plan`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: getAuthHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify(payload)
   });
   if (!res.ok) throw new Error("Failed to generate study plan");
@@ -393,6 +540,7 @@ export async function generateStudyPlan(payload: {
 export async function importRSSHPackage(formData: FormData): Promise<any> {
   const res = await fetch(`${API_BASE_URL}/packages/import`, {
     method: "POST",
+    headers: getAuthHeaders(),
     body: formData
   });
   if (!res.ok) {
@@ -476,6 +624,7 @@ export interface CreateSubjectResponse {
 export async function uploadDocument(formData: FormData): Promise<UploadDocumentResponse> {
   const res = await fetch(`${API_BASE_URL}/documents/upload`, {
     method: "POST",
+    headers: getAuthHeaders(),
     body: formData
   });
   if (!res.ok) {
@@ -504,7 +653,7 @@ export async function generateExamPaper(payload: {
 }): Promise<ExamPaperResponse> {
   const res = await fetch(`${API_BASE_URL}/teacher/question-papers`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: getAuthHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify(payload)
   });
   if (!res.ok) {
@@ -536,7 +685,8 @@ export async function exportRSSHPackage(subjectId: string): Promise<{
   manifest: Record<string, any>;
 }> {
   const res = await fetch(`${API_BASE_URL}/packages/export/${subjectId}`, {
-    method: "POST"
+    method: "POST",
+    headers: getAuthHeaders()
   });
   if (!res.ok) throw new Error("Failed to export .rssh package");
   return res.json();
@@ -559,7 +709,7 @@ export async function downloadRSSHPackage(subjectId: string): Promise<void> {
 export async function createSubjectWorkspace(payload: CreateSubjectRequest): Promise<CreateSubjectResponse> {
   const res = await fetch(`${API_BASE_URL}/packages/create`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: getAuthHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify(payload)
   });
   if (!res.ok) {

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, UploadFile, File, HTTPException
+from fastapi import APIRouter, UploadFile, File, HTTPException, Depends
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from typing import Optional, List
@@ -7,6 +7,7 @@ import uuid
 import aiosqlite
 from pathlib import Path
 from app.config import settings
+from app.api.deps import require_session_for_mutation
 from app.rag.packaging.manifest import SubjectManifest
 from app.rag.packaging.packager import SubjectPackager, validate_package_id
 from app.db.connection import init_subject_database
@@ -48,7 +49,7 @@ async def list_active_subjects():
     return {"subjects": subjects, "total": len(subjects)}
 
 
-@router.post("/create", summary="Create a new subject workspace (Teacher Mode)")
+@router.post("/create", summary="Create a new subject workspace (Teacher Mode)", dependencies=[Depends(require_session_for_mutation)])
 async def create_subject_workspace(payload: CreateSubjectRequest):
     """Initializes a new subject workspace with SQLite schema and manifest."""
     try:
@@ -94,14 +95,19 @@ async def create_subject_workspace(payload: CreateSubjectRequest):
 @router.get("/{package_id}/curriculum", summary="Get curriculum tree (units, chapters, documents)")
 async def get_curriculum(package_id: str):
     """Fetches the full curriculum hierarchy from subject.db."""
-    subject_dir = settings.SUBJECTS_DIR / package_id
+    try:
+        safe_id = validate_package_id(package_id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    subject_dir = settings.SUBJECTS_DIR / safe_id
     if not subject_dir.exists():
         # Check by slug or normalized name
         for d in settings.SUBJECTS_DIR.iterdir():
             if d.is_dir() and (
-                d.name.lower() == package_id.lower() or
-                d.name.lower().replace(" ", "-") == package_id.lower() or
-                d.name.lower().replace("-", " ") == package_id.lower()
+                d.name.lower() == safe_id.lower() or
+                d.name.lower().replace(" ", "-") == safe_id.lower() or
+                d.name.lower().replace("-", " ") == safe_id.lower()
             ):
                 subject_dir = d
                 break
@@ -153,11 +159,16 @@ async def get_curriculum(package_id: str):
 @router.get("/inspect/{package_id}", summary="Deep inspect .rssh package internals")
 async def inspect_package(package_id: str):
     """Returns comprehensive inspection of manifest, SQLite schema, vector index, and archive structure."""
-    subject_dir = settings.SUBJECTS_DIR / package_id
+    try:
+        safe_id = validate_package_id(package_id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    subject_dir = settings.SUBJECTS_DIR / safe_id
     if not subject_dir.exists():
         # Check by slug
         for d in settings.SUBJECTS_DIR.iterdir():
-            if d.is_dir() and (d.name.lower() == package_id.lower() or d.name.lower().replace(" ", "-") == package_id.lower()):
+            if d.is_dir() and (d.name.lower() == safe_id.lower() or d.name.lower().replace(" ", "-") == safe_id.lower()):
                 subject_dir = d
                 break
 
@@ -231,7 +242,7 @@ async def inspect_package(package_id: str):
         "subject_name": manifest_data.get("subject_name", package_id.replace("-", " ").title()),
         "academic_year": manifest_data.get("academic_year", ""),
         "author": manifest_data.get("teacher_name", ""),
-        "package_file": f"{package_id}-2026.rssh",
+        "package_file": f"{subject_dir.name}.rssh",
         "total_size_bytes": total_package_size,
         "manifest": manifest_data,
         "database": {
@@ -256,7 +267,7 @@ async def inspect_package(package_id: str):
     }
 
 
-@router.post("/import", summary="Import a .rssh subject package")
+@router.post("/import", summary="Import a .rssh subject package", dependencies=[Depends(require_session_for_mutation)])
 async def import_subject_package(file: UploadFile = File(...)):
     """Verifies and unpacks a .rssh zip package into the sandbox subjects folder and registers it."""
     safe_name = Path(file.filename or "").name
@@ -283,7 +294,7 @@ async def import_subject_package(file: UploadFile = File(...)):
             temp_path.unlink(missing_ok=True)
 
 
-@router.post("/export/{package_id}", summary="Export a subject workspace as .rssh package")
+@router.post("/export/{package_id}", summary="Export a subject workspace as .rssh package", dependencies=[Depends(require_session_for_mutation)])
 async def export_subject_package(package_id: str):
     """Bundles manifest.json, subject.db, and vectors directory into a downloadable .rssh package."""
     try:
@@ -330,7 +341,7 @@ async def download_subject_package(package_id: str):
     )
 
 
-@router.delete("/{package_id}", summary="Delete an imported subject workspace")
+@router.delete("/{package_id}", summary="Delete an imported subject workspace", dependencies=[Depends(require_session_for_mutation)])
 async def delete_subject_workspace(package_id: str):
     """Deletes the extracted subject directory from local storage."""
     try:

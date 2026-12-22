@@ -26,12 +26,16 @@ import {
   fetchCurriculum,
   generateAdaptiveQuiz,
   fetchPYQTrends,
+  fetchCurrentAuthUser,
+  getAuthHeaders,
+  logoutAuthSession,
   SystemDiagnostics,
   ModelRecommendation,
   CloudAiConfig,
   UnitDistributionItem,
   API_BASE_URL
 } from "@/lib/api";
+import { isSupabaseConfigured, supabase } from "@/erp/supabase";
 
 type AppScreen = "welcome" | "architecture" | "download" | "onboarding" | "system_check" | "model_recommendation" | "role_selection" | "auth" | "workspace";
 type Mode = "student" | "teacher" | "admin";
@@ -46,7 +50,7 @@ export default function Home() {
   const [studentTab, setStudentTab] = useState<StudentTab>("chat");
   const [teacherTab, setTeacherTab] = useState<TeacherTab>("curriculum");
   const [adminTab, setAdminTab] = useState<AdminTab>("dashboard");
-  const [, setAuthenticatedUser] = useState<AuthUser | null>(null);
+  const [authenticatedUser, setAuthenticatedUser] = useState<AuthUser | null>(null);
 
   // Welcome Hub View States (Always show welcome hub upon entering)
   const [studentInHub, setStudentInHub] = useState(true);
@@ -171,25 +175,8 @@ export default function Home() {
     ]);
   };
 
-  // ─── INITIAL SUBJECTS & DESKTOP IPC SYNC ───
+  // ─── DESKTOP IPC SYNC ───
   useEffect(() => {
-    // Initial fetch of active subjects from backend
-    fetchActiveSubjects()
-      .then((res) => {
-        if (res && res.subjects && res.subjects.length > 0) {
-          const mapped = res.subjects.map((s) => ({
-            name: s.subject_name || s.package_id,
-            code: s.package_id.toUpperCase(),
-            units: s.stats?.units_count ?? 0,
-            docs: s.stats?.documents_count ?? 0,
-            chunks: s.stats?.chunks_count ?? 0,
-            rssh: `${s.package_id}.rssh`
-          }));
-          setSubjectsList(mapped);
-        }
-      })
-      .catch(() => {});
-
     // Native Electron desktop .rssh package open listener
     if (typeof window !== "undefined" && (window as any).axiomDesktop?.onMountRSSHPackage) {
       const unsubscribe = (window as any).axiomDesktop.onMountRSSHPackage(
@@ -270,9 +257,11 @@ export default function Home() {
   const [selectedAnswers, setSelectedAnswers] = useState<Record<number, number>>({});
   const [generatingQuiz, setGeneratingQuiz] = useState(false);
   const [quizQuestions, setQuizQuestions] = useState<any[]>([]);
+  const [quizError, setQuizError] = useState<string | null>(null);
 
   const handleGenerateQuiz = async () => {
     setGeneratingQuiz(true);
+    setQuizError(null);
     try {
       const res = await generateAdaptiveQuiz({
         subject_id: activeSubject.toLowerCase().replace(/\s+/g, "-"),
@@ -316,38 +305,13 @@ export default function Home() {
         setQuizQuestions(normalized);
         setSelectedAnswers({});
       }
-    } catch {
-      setQuizQuestions([
-        {
-          id: 1,
-          unit: activeUnit,
-          question: `Regarding ${activeUnit} in ${activeSubject}, which core theorem establishes parameter optimization?`,
-          options: [
-            "Empirical risk minimization via gradient descent",
-            "Randomized projection matrix transformation",
-            "Uniform cross-entropy bounded convergence",
-            "Unconstrained variance maximization"
-          ],
-          correct: 0,
-          explanation: `In ${activeSubject}, parameter convergence for ${activeUnit} relies on minimizing empirical risk across validated training batches.`,
-          source: `${activeSubject.replace(/\s+/g, "_")}_Textbook.pdf`
-        },
-        {
-          id: 2,
-          unit: activeUnit,
-          question: `How does regularized penalty scaling affect model generalization in ${activeSubject}?`,
-          options: [
-            "Prevents extreme weight divergence and curbs overfitting",
-            "Guarantees zero training error on any dataset",
-            "Increases model variance proportionally to feature count",
-            "Eliminates the requirement for cross-validation"
-          ],
-          correct: 0,
-          explanation: "Penalty constraints restrict hypothesis space capacity, ensuring robust generalization to unseen test distributions.",
-          source: "Course Syllabus Grounding"
-        }
-      ]);
+    } catch (err: any) {
+      setQuizQuestions([]);
       setSelectedAnswers({});
+      setQuizError(
+        err?.message ||
+          "Unable to synthesize a quiz right now. Ensure apps/local-api and an AI model (local Ollama or Cloud API key) are running."
+      );
     } finally {
       setGeneratingQuiz(false);
     }
@@ -405,6 +369,32 @@ export default function Home() {
         }
       } catch {
         setSubjectsList([]);
+      }
+
+      // Restore and verify any active local auth session token
+      try {
+        const session = await fetchCurrentAuthUser();
+        if (session?.user) {
+          setAuthenticatedUser({
+            name: session.user.name,
+            email: session.user.email,
+            role: session.user.role,
+            idNumber: session.user.idNumber,
+            department: session.user.department
+          });
+        } else if (isSupabaseConfigured && supabase) {
+          const { data } = await supabase.auth.getUser();
+          if (data?.user) {
+            const savedRaw = localStorage.getItem("axiom_authenticated_user");
+            if (savedRaw) {
+              setAuthenticatedUser(JSON.parse(savedRaw));
+            }
+          }
+        } else {
+          localStorage.removeItem("axiom_authenticated_user");
+        }
+      } catch {
+        // Ignore session restore error when backend is offline
       }
 
       // Load saved Cloud AI config
@@ -568,7 +558,7 @@ export default function Home() {
     try {
       const response = await fetch(`${API_BASE_URL}/chat/stream`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({
           subject_id: activeSubject.toLowerCase().replace(/\s+/g, "-"),
           message: userMessage,
@@ -650,7 +640,7 @@ export default function Home() {
     try {
       const res = await fetch(`${API_BASE_URL}/student/teach-back/evaluate`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({
           subject_id: activeSubject.toLowerCase().replace(/\s+/g, "-"),
           concept: teachBackConcept,
@@ -826,6 +816,7 @@ export default function Home() {
             }}
             isMobileOpen={isMobileSidebarOpen}
             onCloseMobile={() => setIsMobileSidebarOpen(false)}
+            authenticatedUser={authenticatedUser}
           />
 
           {/* Main Content Area */}
@@ -915,6 +906,7 @@ export default function Home() {
                     }
                     onGenerateQuiz={handleGenerateQuiz}
                     generatingQuiz={generatingQuiz}
+                    quizError={quizError}
                     teachBackConcept={teachBackConcept}
                     setTeachBackConcept={setTeachBackConcept}
                     teachBackInput={teachBackInput}
@@ -942,6 +934,11 @@ export default function Home() {
                       setTeacherInHub(false);
                     }}
                     onCreateNewSubject={(newSubj) => {
+                      const slug = newSubj.name
+                        .trim()
+                        .toLowerCase()
+                        .replace(/\s+/g, "-")
+                        .replace(/[^a-z0-9-]/g, "");
                       setSubjectsList((prev) => [
                         ...prev,
                         {
@@ -950,7 +947,7 @@ export default function Home() {
                           units: newSubj.units,
                           docs: 0,
                           chunks: 0,
-                          rssh: `${newSubj.name.replace(/\s+/g, "-")}-2026.rssh`
+                          rssh: `${slug}.rssh`
                         }
                       ]);
                       setActiveSubject(newSubj.name);
@@ -1022,8 +1019,18 @@ export default function Home() {
           <LogoutModal
             isOpen={showLogoutConfirm}
             onClose={() => setShowLogoutConfirm(false)}
-            onConfirm={() => {
+            onConfirm={async () => {
               setShowLogoutConfirm(false);
+              if (isSupabaseConfigured && supabase) {
+                await supabase.auth.signOut().catch(() => {});
+              }
+              await logoutAuthSession();
+              try {
+                localStorage.removeItem("axiom_authenticated_user");
+              } catch {
+                // ignore
+              }
+              setAuthenticatedUser(null);
               setPortalView("workspace");
               setStudentInHub(true);
               setTeacherInHub(true);

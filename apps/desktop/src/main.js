@@ -51,14 +51,18 @@ function streamRSSHImport(filePath, apiBaseUrl) {
     const contentLength = preamble.length + stats.size + epilogue.length;
 
     const transport = targetUrl.protocol === 'https:' ? https : http;
+    const headers = {
+      'Content-Type': `multipart/form-data; boundary=${boundary}`,
+      'Content-Length': contentLength,
+    };
+    if (process.env.AXIOM_LOCAL_API_TOKEN) {
+      headers['X-Axiom-Local-Token'] = process.env.AXIOM_LOCAL_API_TOKEN;
+    }
     const req = transport.request(
       targetUrl,
       {
         method: 'POST',
-        headers: {
-          'Content-Type': `multipart/form-data; boundary=${boundary}`,
-          'Content-Length': contentLength,
-        },
+        headers,
         timeout: 120000,
       },
       (res) => {
