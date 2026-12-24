@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   Sparkles,
   FileQuestion,
@@ -17,12 +17,17 @@ import {
   RotateCcw,
   Award,
   AlertCircle,
-  Target
+  Target,
+  ImagePlus,
+  ScanText,
+  X,
+  Loader2
 } from "lucide-react";
 import {
   CloudAiConfig,
   generateStudyPlan,
   gradeQuizAttempt,
+  extractImageText,
   QuizGradeResult,
   UnitDistributionItem
 } from "@/lib/api";
@@ -32,6 +37,7 @@ export type StudentTab = "chat" | "quizzes" | "teachback" | "pyq" | "study_plan"
 interface ChatMessage {
   role: "user" | "assistant";
   text: string;
+  ocrText?: string;
   sources?: string[];
   confidence?: number;
 }
@@ -45,7 +51,7 @@ interface StudentWorkspaceProps {
   inputQuery: string;
   setInputQuery: (q: string) => void;
   isStreaming: boolean;
-  onSendMessage: (queryText?: string) => void;
+  onSendMessage: (queryText?: string, ocrContext?: string) => void;
   copiedIndex: number | null;
   onCopy: (text: string, index: number) => void;
   samplePrompts: string[];
@@ -244,6 +250,103 @@ export function StudentWorkspace({
   cloudConfig,
   onOpenAIModelModal
 }: StudentWorkspaceProps) {
+  // ─── CHAT IMAGE OCR STATE ───
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const [ocrPreviewUrl, setOcrPreviewUrl] = useState<string | null>(null);
+  const [ocrFileName, setOcrFileName] = useState<string | null>(null);
+  const [ocrText, setOcrText] = useState<string>("");
+  const [ocrStatus, setOcrStatus] = useState<"idle" | "processing" | "ready" | "error">("idle");
+  const [ocrMeta, setOcrMeta] = useState<{ confidence: number; elapsedMs: number; engine: string; blocksCount: number } | null>(null);
+  const [ocrError, setOcrError] = useState<string | null>(null);
+  const [isDraggingImage, setIsDraggingImage] = useState(false);
+
+  const clearOcrAttachment = () => {
+    if (ocrPreviewUrl) {
+      URL.revokeObjectURL(ocrPreviewUrl);
+    }
+    setOcrPreviewUrl(null);
+    setOcrFileName(null);
+    setOcrText("");
+    setOcrStatus("idle");
+    setOcrMeta(null);
+    setOcrError(null);
+    if (imageInputRef.current) {
+      imageInputRef.current.value = "";
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (ocrPreviewUrl) {
+        URL.revokeObjectURL(ocrPreviewUrl);
+      }
+    };
+  }, [ocrPreviewUrl]);
+
+  const handleImageFileSelected = async (file: File) => {
+    const allowedTypes = ["image/png", "image/jpeg", "image/webp", "image/bmp"];
+    const lowerName = file.name.toLowerCase();
+    const hasAllowedExt = [".png", ".jpg", ".jpeg", ".webp", ".bmp"].some((ext) => lowerName.endsWith(ext));
+
+    if (!allowedTypes.includes(file.type) && !hasAllowedExt) {
+      setOcrStatus("error");
+      setOcrError("Unsupported file format. Please upload a PNG, JPG, WEBP, or BMP image.");
+      return;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+      setOcrStatus("error");
+      setOcrError("Image exceeds the 10 MB limit. Please upload a smaller image.");
+      return;
+    }
+
+    if (ocrPreviewUrl) {
+      URL.revokeObjectURL(ocrPreviewUrl);
+    }
+
+    const preview = URL.createObjectURL(file);
+    setOcrPreviewUrl(preview);
+    setOcrFileName(file.name || "pasted-image.png");
+    setOcrText("");
+    setOcrMeta(null);
+    setOcrError(null);
+    setOcrStatus("processing");
+
+    try {
+      const result = await extractImageText(file, subjectId);
+      setOcrText(result.extracted_text || "");
+      setOcrMeta({
+        confidence: Math.round((result.avg_confidence || 0) * 100),
+        elapsedMs: result.elapsed_ms || 0,
+        engine: result.engine || "RapidOCR",
+        blocksCount: result.blocks_count || 0
+      });
+      if (!result.extracted_text || !result.extracted_text.trim()) {
+        setOcrStatus("error");
+        setOcrError("No readable text was detected in this image. Try a clearer crop or type the question manually.");
+      } else {
+        setOcrStatus("ready");
+      }
+    } catch (err: any) {
+      setOcrStatus("error");
+      setOcrError(err?.message || "Failed to run offline OCR on this image.");
+    }
+  };
+
+  const handleSubmitChat = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (isStreaming || ocrStatus === "processing") return;
+    const trimmedQuery = inputQuery.trim();
+    const trimmedOcr = ocrText.trim();
+    if (!trimmedQuery && !trimmedOcr) return;
+
+    const finalQuery = trimmedQuery || "Explain and solve the content extracted from the attached image using the course syllabus.";
+    onSendMessage(finalQuery, trimmedOcr || undefined);
+    if (ocrPreviewUrl || trimmedOcr || ocrError) {
+      clearOcrAttachment();
+    }
+  };
+
   // ─── QUIZ GRADING & DIAGNOSTIC STATE ───
   const [localGradeResult, setLocalGradeResult] = useState<QuizGradeResult | null>(null);
   const [gradingAttempt, setGradingAttempt] = useState(false);
@@ -395,8 +498,19 @@ export function StudentWorkspace({
                   </div>
                 ) : (
                   <div className="flex gap-3 items-start justify-end max-w-2xl">
-                    <div className="rounded-3xl rounded-tr-md px-5 py-3.5 bg-[#0071e3] text-white text-sm leading-relaxed shadow-lg font-medium">
-                      {msg.text}
+                    <div className="rounded-3xl rounded-tr-md px-5 py-3.5 bg-[#0071e3] text-white text-sm leading-relaxed shadow-lg font-medium flex flex-col gap-2">
+                      {msg.ocrText && (
+                        <div className="p-2.5 rounded-xl bg-black/25 border border-white/15 text-xs text-white/90">
+                          <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-white/80 mb-1">
+                            <ScanText className="h-3.5 w-3.5" />
+                            <span>Image OCR Text</span>
+                          </div>
+                          <p className="whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed">
+                            {msg.ocrText}
+                          </p>
+                        </div>
+                      )}
+                      <span>{msg.text}</span>
                     </div>
                     <div className="h-9 w-9 rounded-2xl bg-[#2c2c2e] text-white flex items-center justify-center flex-shrink-0 text-xs font-semibold mt-0.5 shadow-sm">
                       You
@@ -421,25 +535,150 @@ export function StudentWorkspace({
             )}
           </div>
 
-          <div className="flex flex-col gap-3 w-full">
+          <div
+            className="flex flex-col gap-3 w-full"
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDraggingImage(true);
+            }}
+            onDragLeave={() => setIsDraggingImage(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setIsDraggingImage(false);
+              const droppedFile = e.dataTransfer.files?.[0];
+              if (droppedFile) {
+                void handleImageFileSelected(droppedFile);
+              }
+            }}
+          >
+            {(ocrPreviewUrl || ocrError) && (
+              <div className="p-3.5 sm:p-4 rounded-2xl bg-[#161618] border border-white/10 shadow-xl flex flex-col gap-3">
+                <div className="flex items-start justify-between gap-3 flex-wrap">
+                  <div className="flex items-center gap-3 min-w-0">
+                    {ocrPreviewUrl && (
+                      <img
+                        src={ocrPreviewUrl}
+                        alt={ocrFileName || "Attached study image"}
+                        className="h-12 w-12 rounded-xl object-cover border border-white/10 flex-shrink-0"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-white truncate">
+                        {ocrFileName || "Image Input"}
+                      </p>
+                      <div className="flex items-center gap-2 mt-0.5 flex-wrap text-[11px]">
+                        {ocrStatus === "processing" && (
+                          <span className="text-[#38bdf8] flex items-center gap-1.5">
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                            Running offline RapidOCR...
+                          </span>
+                        )}
+                        {ocrStatus === "ready" && ocrMeta && (
+                          <span className="text-[#30d158] flex items-center gap-1.5">
+                            <CheckCircle2 className="h-3 w-3" />
+                            OCR ready ({ocrMeta.confidence}% confidence, {ocrMeta.elapsedMs} ms, {ocrMeta.blocksCount} lines)
+                          </span>
+                        )}
+                        {ocrStatus === "error" && (
+                          <span className="text-[#ff9f0a] flex items-center gap-1.5">
+                            <AlertCircle className="h-3 w-3" />
+                            {ocrError || "OCR could not extract text"}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={clearOcrAttachment}
+                    className="p-1.5 rounded-lg text-[#86868b] hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                    aria-label="Remove attached image"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                {(ocrStatus === "ready" || ocrText) && (
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-[11px] font-medium text-[#86868b] flex items-center gap-1.5">
+                      <ScanText className="h-3.5 w-3.5 text-[#0071e3]" />
+                      Extracted text (review or edit before sending)
+                    </label>
+                    <textarea
+                      value={ocrText}
+                      onChange={(e) => setOcrText(e.target.value)}
+                      rows={3}
+                      placeholder="Extracted text appears here..."
+                      className="w-full rounded-xl bg-black/60 border border-white/10 focus:border-[#0071e3] px-3 py-2 text-xs font-mono text-white placeholder-[#86868b] outline-none resize-y"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+
             <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                onSendMessage();
-              }}
-              className="p-3 rounded-2xl bg-[#161618] border border-white/10 flex items-center gap-3 focus-within:border-[#0071e3] transition-all shadow-xl"
+              onSubmit={handleSubmitChat}
+              className={`p-3 rounded-2xl bg-[#161618] border flex items-center gap-2 sm:gap-3 focus-within:border-[#0071e3] transition-all shadow-xl ${
+                isDraggingImage ? "border-[#0071e3] ring-2 ring-[#0071e3]/30" : "border-white/10"
+              }`}
             >
+              <input
+                ref={imageInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/bmp"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) {
+                    void handleImageFileSelected(file);
+                  }
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => imageInputRef.current?.click()}
+                disabled={isStreaming || ocrStatus === "processing"}
+                title="Attach image for offline OCR"
+                aria-label="Attach image for offline OCR"
+                className="p-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-[#a1a1a6] hover:text-white disabled:opacity-40 transition-all cursor-pointer flex-shrink-0"
+              >
+                {ocrStatus === "processing" ? (
+                  <Loader2 className="h-4 w-4 animate-spin text-[#0071e3]" />
+                ) : (
+                  <ImagePlus className="h-4 w-4" />
+                )}
+              </button>
               <input
                 type="text"
                 value={inputQuery}
                 onChange={(e) => setInputQuery(e.target.value)}
-                placeholder={`Ask questions regarding ${activeUnit}...`}
-                className="flex-1 bg-transparent px-3 py-2 text-sm text-white placeholder-[#86868b] outline-none"
+                onPaste={(e) => {
+                  const items = e.clipboardData?.items;
+                  if (!items) return;
+                  for (let i = 0; i < items.length; i++) {
+                    if (items[i].type.startsWith("image/")) {
+                      const pastedFile = items[i].getAsFile();
+                      if (pastedFile) {
+                        e.preventDefault();
+                        void handleImageFileSelected(pastedFile);
+                        break;
+                      }
+                    }
+                  }
+                }}
+                placeholder={
+                  isDraggingImage
+                    ? "Drop image here to extract text offline..."
+                    : ocrText.trim()
+                    ? "Add a question about the image (optional)..."
+                    : `Ask questions regarding ${activeUnit} or attach an image...`
+                }
+                className="flex-1 min-w-0 bg-transparent px-2 sm:px-3 py-2 text-sm text-white placeholder-[#86868b] outline-none"
               />
               <button
                 type="submit"
-                disabled={isStreaming || !inputQuery.trim()}
-                className="p-2.5 rounded-xl btn-apple-primary disabled:opacity-40 text-white transition-all cursor-pointer"
+                disabled={isStreaming || ocrStatus === "processing" || (!inputQuery.trim() && !ocrText.trim())}
+                className="p-2.5 rounded-xl btn-apple-primary disabled:opacity-40 text-white transition-all cursor-pointer flex-shrink-0"
               >
                 <Send className="h-4 w-4" />
               </button>

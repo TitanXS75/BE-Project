@@ -22,6 +22,7 @@ class ChatStreamRequest(BaseModel):
     model_name: Optional[str] = None
     conversation_id: Optional[str] = "default"
     message: str
+    ocr_context: Optional[str] = None
     unit_id: Optional[str] = None
     parameters: Optional[ChatParameters] = None
     # Cloud AI Configuration
@@ -179,11 +180,20 @@ async def chat_stream(request: ChatStreamRequest):
     provider = (request.cloud_provider or "gemini").lower()
 
     # 1. Retrieve Grounding Context via Hybrid Search (LanceDB + SQLite FTS5)
+    ocr_text = (request.ocr_context or "").strip()
+    retrieval_query = f"{request.message}\n{ocr_text}".strip() if ocr_text else request.message
+    effective_user_message = (
+        f"Question from attached image (extracted offline via OCR):\n{ocr_text}\n\n"
+        f"Student request:\n{request.message}"
+        if ocr_text
+        else request.message
+    )
+
     retrieved_chunks = []
     try:
         retriever = HybridRetriever(subject_id=request.subject_id)
         retrieved_chunks = await retriever.retrieve(
-            query=request.message,
+            query=retrieval_query,
             limit=4,
             unit_id=request.unit_id
         )
@@ -228,28 +238,28 @@ async def chat_stream(request: ChatStreamRequest):
             try:
                 if provider == "gemini":
                     c_model = request.cloud_model or "gemini-2.0-flash"
-                    async for chunk in stream_gemini_cloud(cloud_key, c_model, system_prompt, request.message, temperature):
+                    async for chunk in stream_gemini_cloud(cloud_key, c_model, system_prompt, effective_user_message, temperature):
                         stream_successful = True
                         yield f"event: chunk\ndata: {json.dumps({'text': chunk})}\n\n"
 
                 elif provider == "openai":
                     c_model = request.cloud_model or "gpt-4o-mini"
                     async for chunk in stream_openai_compatible_cloud(
-                        cloud_key, "https://api.openai.com/v1", c_model, system_prompt, request.message, temperature
+                        cloud_key, "https://api.openai.com/v1", c_model, system_prompt, effective_user_message, temperature
                     ):
                         stream_successful = True
                         yield f"event: chunk\ndata: {json.dumps({'text': chunk})}\n\n"
 
                 elif provider == "anthropic":
                     c_model = request.cloud_model or "claude-3-5-sonnet-20241022"
-                    async for chunk in stream_anthropic_cloud(cloud_key, c_model, system_prompt, request.message, temperature):
+                    async for chunk in stream_anthropic_cloud(cloud_key, c_model, system_prompt, effective_user_message, temperature):
                         stream_successful = True
                         yield f"event: chunk\ndata: {json.dumps({'text': chunk})}\n\n"
 
                 elif provider == "groq":
                     c_model = request.cloud_model or "llama-3.3-70b-versatile"
                     async for chunk in stream_openai_compatible_cloud(
-                        cloud_key, "https://api.groq.com/openai/v1", c_model, system_prompt, request.message, temperature
+                        cloud_key, "https://api.groq.com/openai/v1", c_model, system_prompt, effective_user_message, temperature
                     ):
                         stream_successful = True
                         yield f"event: chunk\ndata: {json.dumps({'text': chunk})}\n\n"
@@ -257,7 +267,7 @@ async def chat_stream(request: ChatStreamRequest):
                 elif provider == "deepseek":
                     c_model = request.cloud_model or "deepseek-chat"
                     async for chunk in stream_openai_compatible_cloud(
-                        cloud_key, "https://api.deepseek.com", c_model, system_prompt, request.message, temperature
+                        cloud_key, "https://api.deepseek.com", c_model, system_prompt, effective_user_message, temperature
                     ):
                         stream_successful = True
                         yield f"event: chunk\ndata: {json.dumps({'text': chunk})}\n\n"
@@ -265,7 +275,7 @@ async def chat_stream(request: ChatStreamRequest):
                 elif provider == "openrouter":
                     c_model = request.cloud_model or "google/gemini-2.0-flash-001"
                     async for chunk in stream_openai_compatible_cloud(
-                        cloud_key, "https://openrouter.ai/api/v1", c_model, system_prompt, request.message, temperature
+                        cloud_key, "https://openrouter.ai/api/v1", c_model, system_prompt, effective_user_message, temperature
                     ):
                         stream_successful = True
                         yield f"event: chunk\ndata: {json.dumps({'text': chunk})}\n\n"
@@ -288,7 +298,7 @@ async def chat_stream(request: ChatStreamRequest):
                 )
                 marks_ctx = request.parameters.marks_context if request.parameters else None
                 async for chunk in rag_chain.astream_rag(
-                    question=request.message,
+                    question=effective_user_message,
                     unit_id=request.unit_id,
                     marks_context=marks_ctx,
                     retrieved_chunks=retrieved_chunks
@@ -309,7 +319,7 @@ async def chat_stream(request: ChatStreamRequest):
                     "model": active_model,
                     "messages": [
                         {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": request.message}
+                        {"role": "user", "content": effective_user_message}
                     ],
                     "stream": True,
                     "options": {

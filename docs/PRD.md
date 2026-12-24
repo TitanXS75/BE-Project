@@ -53,6 +53,7 @@ Provides a personalized, fully offline workspace grounded in the imported syllab
   * Allows students to pull and run lightweight open-source models (Qwen, Gemma, Llama, Mistral) directly inside the app shell.
 * **Curriculum-Aware AI Tutor:**
   * Chat with the imported knowledge base. Supports prompts like *"Explain overfitting according to Unit 3"* or *"Give me a 5-mark answer for linear regression based on our lecture notes."*
+  * **Image Input & Offline OCR:** Students can upload, drag-and-drop, or paste images (textbook snaps, screenshots, handwritten/printed questions). Local offline OCR (**RapidOCR** using PP-OCRv4 mobile ONNX models) converts the image into editable text before running Hybrid RAG retrieval and passing the context to the active local Ollama model.
   * RAG retrieves context from the `.rssh` database, formatting a prompt for the student's selected local Ollama model.
 * **Study & Revision Tools:**
   * **PYQ Predictor:** View important chapters, repeated topics, and predicted questions based on the teacher's compiled PYQ data.
@@ -88,7 +89,7 @@ Provides a personalized, fully offline workspace grounded in the imported syllab
 * PYQ analyzer and trend compiler.
 
 ### Phase 6 — Student AI Workspace
-* Offline AI Tutor interface.
+* Offline AI Tutor interface with image-input OCR (`RapidOCR` + PP-OCRv4 mobile ONNX) and editable extracted-text review.
 * Spaced-repetition flashcards and adaptive practice quiz generator.
 * Study planner and progress tracker.
 

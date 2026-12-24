@@ -238,7 +238,7 @@ export default function Home() {
     }
   }, []);
 
-  const [messages, setMessages] = useState<Array<{ role: "user" | "assistant"; text: string; sources?: string[]; confidence?: number }>>([]);
+  const [messages, setMessages] = useState<Array<{ role: "user" | "assistant"; text: string; ocrText?: string; sources?: string[]; confidence?: number }>>([]);
   const [inputQuery, setInputQuery] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
@@ -546,13 +546,14 @@ export default function Home() {
   };
 
   // Chat sender
-  const handleSendMessage = async (queryText?: string) => {
+  const handleSendMessage = async (queryText?: string, ocrContext?: string) => {
     const textToSend = queryText || inputQuery;
-    if (!textToSend.trim() || isStreaming) return;
+    const cleanOcr = ocrContext?.trim();
+    if ((!textToSend.trim() && !cleanOcr) || isStreaming) return;
 
-    const userMessage = textToSend.trim();
+    const userMessage = textToSend.trim() || "Explain and solve the content extracted from the attached image using the course syllabus.";
     setInputQuery("");
-    setMessages((prev) => [...prev, { role: "user", text: userMessage }]);
+    setMessages((prev) => [...prev, { role: "user", text: userMessage, ocrText: cleanOcr }]);
     setIsStreaming(true);
 
     try {
@@ -562,6 +563,7 @@ export default function Home() {
         body: JSON.stringify({
           subject_id: activeSubject.toLowerCase().replace(/\s+/g, "-"),
           message: userMessage,
+          ocr_context: cleanOcr || undefined,
           unit_id: activeUnit,
           cloud_api_key: cloudConfig.apiKey,
           cloud_provider: cloudConfig.provider,

@@ -718,3 +718,71 @@ export async function createSubjectWorkspace(payload: CreateSubjectRequest): Pro
   }
   return res.json();
 }
+
+export interface OCRTextBlock {
+  text: string;
+  confidence: number;
+  bbox: number[][];
+}
+
+export interface OCRResult {
+  extracted_text: string;
+  blocks: OCRTextBlock[];
+  blocks_count: number;
+  avg_confidence: number;
+  elapsed_ms: number;
+  engine: string;
+  model_mode: string;
+  subject_id?: string;
+  image?: {
+    format: string;
+    original_width: number;
+    original_height: number;
+    processed_width: number;
+    processed_height: number;
+    size_bytes: number;
+  };
+}
+
+export interface OCRStatusResponse {
+  installed: boolean;
+  package: string | null;
+  engine: string;
+  models_dir: string;
+  local_models_bundled: boolean;
+  max_image_bytes: number;
+  pdf_fallback_enabled: boolean;
+}
+
+export async function getOCRStatus(): Promise<OCRStatusResponse> {
+  const res = await fetch(`${API_BASE_URL}/student/ocr/status`);
+  if (!res.ok) {
+    throw new Error("Failed to check offline OCR status");
+  }
+  return res.json();
+}
+
+export async function extractImageText(file: File, subjectId?: string): Promise<OCRResult> {
+  const formData = new FormData();
+  formData.append("file", file);
+  if (subjectId) {
+    formData.append("subject_id", subjectId);
+  }
+
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE_URL}/student/ocr`, {
+      method: "POST",
+      headers: getAuthHeaders(),
+      body: formData
+    });
+  } catch {
+    throw new Error("Local API server is unreachable. Start apps/local-api to run offline OCR.");
+  }
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.detail || "Offline OCR failed to extract text from image.");
+  }
+  return data as OCRResult;
+}

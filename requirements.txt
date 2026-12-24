@@ -67,6 +67,11 @@ python-docx>=1.1.2
 python-pptx>=1.0.2
 jinja2>=3.1.4
 
+# --- Offline Image OCR (RapidOCR + PP-OCRv4 mobile ONNX) ---
+Pillow>=10.4.0
+rapidocr>=2.0.0
+onnxruntime>=1.19.0
+
 # --- LangChain & Orchestration ---
 langchain>=0.3.0
 langchain-core>=0.3.0
