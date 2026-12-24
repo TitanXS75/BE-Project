@@ -27,6 +27,7 @@ import {
   generateAdaptiveQuiz,
   fetchPYQTrends,
   fetchCurrentAuthUser,
+  initDesktopLocalToken,
   getAuthHeaders,
   logoutAuthSession,
   SystemDiagnostics,
@@ -343,6 +344,7 @@ export default function Home() {
   // Initial load
   useEffect(() => {
     async function initCheck() {
+      await initDesktopLocalToken();
       try {
         const diag = await fetchSystemDiagnostics();
         setDiagnostics(diag);

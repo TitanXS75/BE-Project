@@ -157,3 +157,40 @@ test("Python requirements files include core RAG and diagnostics packages", () =
     }
   }
 });
+
+test("web shell is strictly air-gapped with no CDN fonts or legacy NEXT_PUBLIC_ env vars", () => {
+  const indexHtml = fs.readFileSync(path.join(webDir, "index.html"), "utf8");
+  assert.ok(
+    !indexHtml.includes("fonts.googleapis.com") && !indexHtml.includes("fonts.gstatic.com"),
+    "index.html must not load external Google Fonts CDN links in air-gapped mode"
+  );
+
+  const legacyRefs = [];
+  for (const file of walkFiles(path.join(webDir, "src"), [".ts", ".tsx"])) {
+    const lines = fs.readFileSync(file, "utf8").split(/\r?\n/);
+    lines.forEach((line, idx) => {
+      if (line.includes("NEXT_PUBLIC_")) {
+        legacyRefs.push(`${path.relative(repoRoot, file)}:${idx + 1}`);
+      }
+    });
+  }
+  assert.deepEqual(
+    legacyRefs,
+    [],
+    `Found legacy NEXT_PUBLIC_ env references in Vite app: ${legacyRefs.join(", ")}`
+  );
+});
+
+test("Electron desktop container auto-generates per-session local API token", () => {
+  const daemonJs = fs.readFileSync(path.join(repoRoot, "apps", "desktop", "src", "daemon.js"), "utf8");
+  const mainJs = fs.readFileSync(path.join(repoRoot, "apps", "desktop", "src", "main.js"), "utf8");
+  const preloadJs = fs.readFileSync(path.join(repoRoot, "apps", "desktop", "src", "preload.js"), "utf8");
+  const apiTs = fs.readFileSync(path.join(webDir, "src", "lib", "api.ts"), "utf8");
+
+  assert.ok(daemonJs.includes("randomBytes(32)"), "daemon.js must generate a random local API token");
+  assert.ok(daemonJs.includes("AXIOM_REQUIRE_AUTH"), "daemon.js must enable AXIOM_REQUIRE_AUTH for spawned backend");
+  assert.ok(daemonJs.includes("AXIOM_LOCAL_API_TOKEN"), "daemon.js must pass AXIOM_LOCAL_API_TOKEN to backend");
+  assert.ok(mainJs.includes("daemon:get-api-token"), "main.js must expose origin-checked token IPC");
+  assert.ok(preloadJs.includes("getLocalApiToken"), "preload.js must expose getLocalApiToken");
+  assert.ok(apiTs.includes("X-Axiom-Local-Token"), "api.ts must forward X-Axiom-Local-Token when provided by desktop shell");
+});

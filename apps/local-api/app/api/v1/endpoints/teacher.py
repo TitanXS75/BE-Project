@@ -54,7 +54,8 @@ class DocumentAnalysisRequest(BaseModel):
 async def generate_question_paper(payload: QuestionPaperRequest):
     """Generates a complete exam question paper mapped to syllabus units and Bloom's taxonomy."""
     try:
-        builder = ExamPaperBuilder(subject_id=payload.subject_id)
+        safe_subject_id = validate_package_id(payload.subject_id)
+        builder = ExamPaperBuilder(subject_id=safe_subject_id)
         result = await builder.generate_exam_paper(
             exam_title=payload.exam_title,
             total_marks=payload.total_marks,
@@ -73,7 +74,8 @@ async def generate_question_paper(payload: QuestionPaperRequest):
 async def generate_presentation_outline(payload: LectureSlidesRequest):
     """Generates structured presentation and exports a real .pptx PowerPoint file."""
     try:
-        gen = LectureSlideGenerator(subject_id=payload.subject_id)
+        safe_subject_id = validate_package_id(payload.subject_id)
+        gen = LectureSlideGenerator(subject_id=safe_subject_id)
         result = await gen.generate_presentation(
             topic=payload.topic,
             unit_title=payload.unit_title,
@@ -83,6 +85,8 @@ async def generate_presentation_outline(payload: LectureSlidesRequest):
             cloud_model=payload.cloud_model
         )
         return result
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except RuntimeError as e:
         raise HTTPException(status_code=503, detail=str(e))
     except Exception as e:
@@ -92,8 +96,13 @@ async def generate_presentation_outline(payload: LectureSlidesRequest):
 @router.post("/analyze-document", summary="Read and understand curriculum documents with AI", dependencies=[Depends(require_session_for_mutation)])
 async def analyze_curriculum_document(payload: DocumentAnalysisRequest):
     """Uses Cloud AI or local Ollama to read, extract key concepts, and summarize curriculum materials."""
+    try:
+        safe_subject_id = validate_package_id(payload.subject_id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
     text = payload.document_text.strip()
-    subject_name = payload.subject_id.replace("-", " ").title()
+    subject_name = safe_subject_id.replace("-", " ").title()
     prompt = (
         f"You are an expert curriculum analysis AI for {subject_name}.\n"
         f"Analyze this document: '{payload.document_name}'.\n"
@@ -129,7 +138,12 @@ async def analyze_curriculum_document(payload: DocumentAnalysisRequest):
 async def get_pyq_trends(subject_id: str):
     """Returns frequency analysis of recurring questions and high-yield chapters."""
     try:
-        analyzer = PYQTrendAnalyzer(subject_id=subject_id)
+        safe_subject_id = validate_package_id(subject_id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    try:
+        analyzer = PYQTrendAnalyzer(subject_id=safe_subject_id)
         result = await analyzer.analyze_trends()
         return result
     except Exception as e:
@@ -139,7 +153,7 @@ async def get_pyq_trends(subject_id: str):
 @router.get("/download-material/{subject_id}/{filename}", summary="Download generated teacher material (.docx, .pptx)")
 async def download_teacher_material(subject_id: str, filename: str):
     """Securely streams generated material file (.docx, .pptx) for a subject."""
-    if ".." in filename or "/" in filename or "\\" in filename:
+    if ".." in filename or "/" in filename or "\\" in filename or "\x00" in filename:
         raise HTTPException(status_code=400, detail="Invalid filename format.")
 
     try:
@@ -148,8 +162,12 @@ async def download_teacher_material(subject_id: str, filename: str):
         raise HTTPException(status_code=400, detail=str(e))
 
     subject_dir = settings.SUBJECTS_DIR / safe_subject_id
-    materials_dir = subject_dir / "generated_materials"
-    target_file = materials_dir / filename
+    materials_dir = (subject_dir / "generated_materials").resolve()
+    target_file = (materials_dir / filename).resolve()
+    try:
+        target_file.relative_to(materials_dir)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid filename path.")
 
     if not target_file.exists() or not target_file.is_file():
         raise HTTPException(status_code=404, detail=f"Material file '{filename}' not found.")

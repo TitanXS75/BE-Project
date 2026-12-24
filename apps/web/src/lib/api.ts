@@ -15,11 +15,34 @@ export type {
 };
 
 export const API_BASE_URL =
-  (typeof process !== "undefined" && process.env?.NEXT_PUBLIC_API_URL) ||
   (import.meta as any).env?.VITE_API_URL ||
   "http://127.0.0.1:8000/api/v1";
 
 const SESSION_TOKEN_STORAGE_KEY = "axiom_session_token";
+let desktopLocalApiToken: string | null = null;
+let desktopLocalTokenInitPromise: Promise<string | null> | null = null;
+
+export async function initDesktopLocalToken(): Promise<string | null> {
+  if (typeof window === "undefined") return null;
+  if (desktopLocalApiToken) return desktopLocalApiToken;
+  const desktopApi = (window as any).axiomDesktop;
+  if (!desktopApi || typeof desktopApi.getLocalApiToken !== "function") {
+    return null;
+  }
+  if (!desktopLocalTokenInitPromise) {
+    desktopLocalTokenInitPromise = desktopApi
+      .getLocalApiToken()
+      .then((tok: unknown) => {
+        if (typeof tok === "string" && tok.trim()) {
+          desktopLocalApiToken = tok.trim();
+          return desktopLocalApiToken;
+        }
+        return null;
+      })
+      .catch(() => null);
+  }
+  return desktopLocalTokenInitPromise;
+}
 
 export interface AuthUserPayload {
   id?: string;
@@ -68,11 +91,15 @@ export function setStoredAuthToken(token: string | null, remember: boolean = tru
 }
 
 export function getAuthHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  const headers: Record<string, string> = { ...extra };
   const token = getStoredAuthToken();
   if (token) {
-    return { Authorization: `Bearer ${token}`, ...extra };
+    headers.Authorization = `Bearer ${token}`;
   }
-  return { ...extra };
+  if (desktopLocalApiToken) {
+    headers["X-Axiom-Local-Token"] = desktopLocalApiToken;
+  }
+  return headers;
 }
 
 export async function loginLocalAccount(payload: {

@@ -52,6 +52,11 @@ const desktopBridge = {
   getDaemonStatus: () => ipcRenderer.invoke('daemon:get-status'),
 
   /**
+   * Retrieves the per-session local API token when Electron spawned the backend.
+   */
+  getLocalApiToken: () => ipcRenderer.invoke('daemon:get-api-token'),
+
+  /**
    * Opens external URL safely in default browser.
    */
   openExternal: (url) => ipcRenderer.invoke('shell:open-external', url),

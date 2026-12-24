@@ -93,7 +93,10 @@ export function SystemCheckScreen({
                 <p className="text-xs font-semibold text-white">Laptop Hardware Specifications</p>
                 <p className="text-[11px] text-[#86868b] mt-0.5">
                   {diagnostics?.hardware
-                    ? `${diagnostics.hardware.ram_total_gb} GB RAM • ${diagnostics.hardware.cpu_cores} Logical Cores`
+                    ? [
+                        diagnostics.hardware.ram_total_gb !== null ? `${diagnostics.hardware.ram_total_gb} GB RAM` : null,
+                        diagnostics.hardware.cpu_cores !== null ? `${diagnostics.hardware.cpu_cores} Logical Cores` : null
+                      ].filter(Boolean).join(" • ") || "Hardware specs unavailable"
                     : "Benchmarking..."}
                 </p>
               </div>

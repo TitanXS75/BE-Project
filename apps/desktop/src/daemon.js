@@ -2,8 +2,14 @@ const { spawn } = require('child_process');
 const http = require('http');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 
 let backendProcess = null;
+let localApiToken = process.env.AXIOM_LOCAL_API_TOKEN || null;
+
+function getLocalApiToken() {
+  return localApiToken;
+}
 
 /**
  * Checks if an HTTP endpoint responds with a 200-series status.
@@ -75,6 +81,9 @@ async function ensureBackendRunning(projectRoot) {
   console.log('[Daemon] Spawning local FastAPI backend process...');
   const pythonExe = getPythonExecutable(projectRoot);
   const appDir = resolveLocalApiDir(projectRoot);
+  if (!localApiToken) {
+    localApiToken = crypto.randomBytes(32).toString('hex');
+  }
 
   try {
     backendProcess = spawn(
@@ -90,6 +99,8 @@ async function ensureBackendRunning(projectRoot) {
           PYTHONUNBUFFERED: '1',
           AXIOM_AIR_GAPPED: '1',
           AXIOM_ALLOW_FILE_ORIGIN: '1',
+          AXIOM_REQUIRE_AUTH: process.env.AXIOM_REQUIRE_AUTH || '1',
+          AXIOM_LOCAL_API_TOKEN: localApiToken,
         },
       }
     );
@@ -255,5 +266,6 @@ module.exports = {
   startOllamaDaemon,
   findOllamaExecutable,
   checkEndpoint,
+  getLocalApiToken,
   stopDaemons,
 };

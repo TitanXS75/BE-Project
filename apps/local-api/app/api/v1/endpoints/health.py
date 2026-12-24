@@ -35,16 +35,18 @@ async def get_system_diagnostics():
     # 1. Python info
     py_ver = f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
     
-    # 2. RAM & CPU
+    # 2. RAM & CPU (do not fabricate hardware specs if probing fails)
+    ram_total: Optional[float] = None
+    ram_available: Optional[float] = None
     try:
         mem = psutil.virtual_memory()
         ram_total = round(mem.total / (1024 ** 3), 1)
         ram_available = round(mem.available / (1024 ** 3), 1)
     except Exception:
-        ram_total = 16.0
-        ram_available = 8.0
-        
-    cpu_cores = os.cpu_count() or 4
+        ram_total = None
+        ram_available = None
+
+    cpu_cores: Optional[int] = os.cpu_count()
     os_name = f"{platform.system()} {platform.release()} ({platform.machine()})"
     
     # 3. Comprehensive Ollama Availability & Service Diagnostics
@@ -90,25 +92,28 @@ async def get_system_status():
 @router.post("/recommend-model", summary="Suggest best local model using laptop specs & Gemini intelligence")
 async def recommend_model(payload: RecommendModelRequest):
     """Analyzes laptop hardware and suggests the optimal local LLM."""
+    ram_gb: Optional[float] = None
     try:
         mem = psutil.virtual_memory()
         ram_gb = round(mem.total / (1024 ** 3), 1)
     except Exception:
-        ram_gb = 16.0
-        
-    cpu_cores = os.cpu_count() or 4
+        ram_gb = None
+
+    cpu_cores: Optional[int] = os.cpu_count()
     gemini_key_valid = False
     ai_advice = None
 
     # Optional Google Gemini validation / consultation
     if payload.gemini_api_key and len(payload.gemini_api_key.strip()) > 10:
         clean_key = payload.gemini_api_key.strip()
+        ram_label = f"{ram_gb} GB RAM" if ram_gb is not None else "unknown RAM"
+        cpu_label = f"{cpu_cores} CPU cores" if cpu_cores is not None else "unknown CPU cores"
         try:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={clean_key}"
             prompt_content = {
                 "contents": [{
                     "parts": [{
-                        "text": f"You are a local LLM optimization expert. Laptop Specs: {ram_gb} GB RAM, {cpu_cores} CPU cores. In 2 concise sentences, recommend the single best Ollama model for fast local educational RAG and explain why."
+                        "text": f"You are a local LLM optimization expert. Laptop Specs: {ram_label}, {cpu_label}. In 2 concise sentences, recommend the single best Ollama model for fast local educational RAG and explain why."
                     }]
                 }]
             }
@@ -123,18 +128,19 @@ async def recommend_model(payload: RecommendModelRequest):
         except Exception:
             gemini_key_valid = False
 
-    # Dynamic local tier selection based on hardware
-    if ram_gb >= 16.0:
+    # Dynamic local tier selection based on hardware (conservative default when RAM cannot be probed)
+    if ram_gb is not None and ram_gb >= 16.0:
         recommended = "qwen2.5-coder:7b"
         display_name = "Qwen 2.5 Coder (7B • 4.7 GB)"
-        reason = ai_advice or f"With {ram_gb} GB RAM and {cpu_cores} CPU cores, your laptop easily hosts 7B parameter models in memory. Qwen 2.5 Coder 7B provides state-of-the-art reasoning for curriculum questions while leaving >10 GB RAM for smooth multitasking."
+        cpu_text = f" and {cpu_cores} CPU cores" if cpu_cores is not None else ""
+        reason = ai_advice or f"With {ram_gb} GB RAM{cpu_text}, your laptop easily hosts 7B parameter models in memory. Qwen 2.5 Coder 7B provides state-of-the-art reasoning for curriculum questions while leaving >10 GB RAM for smooth multitasking."
         speed = "Fast (~25-35 tokens/sec)"
         alternatives = [
             {"model": "deepseek-r1:8b", "name": "DeepSeek R1 (8B Reasoning)", "ram_req": "5.5 GB", "best_for": "Deep Chain-of-Thought math & proofs"},
             {"model": "llama3.2:3b", "name": "Llama 3.2 (3B Ultra-Fast)", "ram_req": "2.2 GB", "best_for": "Maximum battery life & high speed"},
             {"model": "mistral:7b", "name": "Mistral Instruct (7B)", "ram_req": "4.5 GB", "best_for": "General multi-lingual study"}
         ]
-    elif ram_gb >= 8.0:
+    elif ram_gb is not None and ram_gb >= 8.0:
         recommended = "llama3.2:3b"
         display_name = "Llama 3.2 (3B • 2.2 GB)"
         reason = ai_advice or f"With {ram_gb} GB RAM, Llama 3.2 3B is the sweet spot. It consumes only ~2.2 GB RAM, delivering instant response latency and top-tier accuracy without slowing down your system."
@@ -143,13 +149,22 @@ async def recommend_model(payload: RecommendModelRequest):
             {"model": "qwen2.5:3b", "name": "Qwen 2.5 (3B)", "ram_req": "2.4 GB", "best_for": "Dense STEM and math reasoning"},
             {"model": "phi3:mini", "name": "Microsoft Phi-3 Mini (3.8B)", "ram_req": "2.8 GB", "best_for": "High-accuracy academic textbook QA"}
         ]
-    else:
+    elif ram_gb is not None:
         recommended = "gemma2:2b"
         display_name = "Google Gemma 2 (2B • 1.6 GB)"
         reason = ai_advice or f"With {ram_gb} GB RAM, Gemma 2 2B provides lightweight, snappy execution using less than 1.8 GB RAM."
         speed = "Instantaneous (~60+ tokens/sec)"
         alternatives = [
             {"model": "qwen2.5:1.5b", "name": "Qwen 2.5 (1.5B)", "ram_req": "1.2 GB", "best_for": "Ultra lightweight footprint"}
+        ]
+    else:
+        recommended = "llama3.2:3b"
+        display_name = "Llama 3.2 (3B • 2.2 GB)"
+        reason = ai_advice or "System memory could not be detected automatically. Llama 3.2 3B is recommended as a safe, low-memory default until hardware specs are verified."
+        speed = "Ultra Fast (~40-60 tokens/sec)"
+        alternatives = [
+            {"model": "gemma2:2b", "name": "Google Gemma 2 (2B)", "ram_req": "1.6 GB", "best_for": "Lower memory systems"},
+            {"model": "qwen2.5-coder:7b", "name": "Qwen 2.5 Coder (7B)", "ram_req": "4.7 GB", "best_for": "Systems with 16 GB+ RAM"}
         ]
 
     return {

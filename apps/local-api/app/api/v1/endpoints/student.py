@@ -17,6 +17,7 @@ from app.rag.ingestion.ocr import (
     OCRValidationError,
     get_ocr_status,
 )
+from app.rag.packaging.packager import validate_package_id
 
 router = APIRouter()
 
@@ -58,7 +59,8 @@ class StudyPlanRequest(BaseModel):
 async def generate_quiz(payload: QuizGenerationRequest):
     """Generates MCQs grounded in the active curriculum unit and textbooks."""
     try:
-        generator = QuizGenerator(subject_id=payload.subject_id)
+        safe_subject_id = validate_package_id(payload.subject_id)
+        generator = QuizGenerator(subject_id=safe_subject_id)
         result = await generator.generate_quiz(
             topic=payload.topic,
             unit_id=payload.unit_id,
@@ -69,6 +71,8 @@ async def generate_quiz(payload: QuizGenerationRequest):
             cloud_model=payload.cloud_model
         )
         return result
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except RuntimeError as e:
         raise HTTPException(status_code=503, detail=str(e))
     except Exception as e:
@@ -120,7 +124,8 @@ async def grade_quiz(payload: QuizGradeRequest):
 async def evaluate_teach_back(payload: TeachBackEvaluationRequest):
     """Assesses student grasp against curriculum truth and identifies misconceptions."""
     try:
-        evaluator = TeachBackEvaluator(subject_id=payload.subject_id)
+        safe_subject_id = validate_package_id(payload.subject_id)
+        evaluator = TeachBackEvaluator(subject_id=safe_subject_id)
         result = await evaluator.evaluate_explanation(
             concept=payload.concept,
             student_explanation=payload.student_explanation,
@@ -129,6 +134,8 @@ async def evaluate_teach_back(payload: TeachBackEvaluationRequest):
             cloud_model=payload.cloud_model
         )
         return result
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except RuntimeError as e:
         raise HTTPException(status_code=503, detail=str(e))
     except Exception as e:
@@ -139,11 +146,14 @@ async def evaluate_teach_back(payload: TeachBackEvaluationRequest):
 async def create_study_plan(payload: StudyPlanRequest):
     """Generates day-by-day revision schedule with milestones."""
     try:
+        safe_subject_id = validate_package_id(payload.subject_id) if payload.subject_id else None
         return await StudyPlanner.generate_study_plan(
             days_remaining=payload.days_remaining,
             daily_hours=payload.daily_hours,
-            subject_id=payload.subject_id
+            subject_id=safe_subject_id
         )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to generate study plan: {str(e)}")
 

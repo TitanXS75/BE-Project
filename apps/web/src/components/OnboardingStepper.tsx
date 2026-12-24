@@ -143,7 +143,12 @@ export function OnboardingStepper({
                     <div>
                       <p className="text-sm sm:text-base font-bold text-white">Hardware Memory</p>
                       <p className="text-xs sm:text-sm text-[#86868b]">
-                        {diagnostics ? `${diagnostics.hardware.ram_total_gb} GB RAM (${diagnostics.hardware.cpu_cores} Cores)` : "Probing memory..."}
+                        {diagnostics
+                          ? [
+                              diagnostics.hardware.ram_total_gb !== null ? `${diagnostics.hardware.ram_total_gb} GB RAM` : null,
+                              diagnostics.hardware.cpu_cores !== null ? `${diagnostics.hardware.cpu_cores} Cores` : null
+                            ].filter(Boolean).join(" • ") || "Hardware specs unavailable"
+                          : "Probing memory..."}
                       </p>
                     </div>
                   </div>

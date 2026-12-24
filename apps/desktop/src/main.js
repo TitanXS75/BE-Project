@@ -55,8 +55,9 @@ function streamRSSHImport(filePath, apiBaseUrl) {
       'Content-Type': `multipart/form-data; boundary=${boundary}`,
       'Content-Length': contentLength,
     };
-    if (process.env.AXIOM_LOCAL_API_TOKEN) {
-      headers['X-Axiom-Local-Token'] = process.env.AXIOM_LOCAL_API_TOKEN;
+    const localToken = daemon.getLocalApiToken();
+    if (localToken) {
+      headers['X-Axiom-Local-Token'] = localToken;
     }
     const req = transport.request(
       targetUrl,
@@ -366,6 +367,18 @@ ipcMain.handle('daemon:get-status', async () => {
     },
     ollama: ollamaStatus,
   };
+});
+
+ipcMain.handle('daemon:get-api-token', (event) => {
+  const senderUrl = event?.senderFrame?.url || '';
+  const isAllowedOrigin =
+    senderUrl.startsWith('file://') ||
+    senderUrl.startsWith('http://127.0.0.1:7575') ||
+    senderUrl.startsWith('http://localhost:7575');
+  if (!isAllowedOrigin) {
+    return null;
+  }
+  return daemon.getLocalApiToken();
 });
 
 ipcMain.handle('shell:open-external', async (_event, url) => {

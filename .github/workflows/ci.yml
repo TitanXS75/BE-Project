@@ -64,3 +64,4 @@ jobs:
           python tests/test_phase5.py
           python tests/test_phase5_rssh_integrity.py
           python tests/test_phase7_auth.py
+          python tests/test_path_traversal.py

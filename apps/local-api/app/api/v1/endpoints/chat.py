@@ -5,6 +5,7 @@ from typing import Optional, List, Dict, Any
 import json
 import httpx
 from app.config import settings
+from app.rag.packaging.packager import validate_package_id
 from app.rag.retrieval.retriever import HybridRetriever
 from app.rag.retrieval.chains import CurriculumRAGChain
 
@@ -175,6 +176,11 @@ async def stream_anthropic_cloud(
 @router.post("/stream", summary="Stream grounded RAG tutor chat response")
 async def chat_stream(request: ChatStreamRequest):
     """Streams response from Cloud AI model or local Ollama model with retrieved curriculum context and source citations."""
+    try:
+        safe_subject_id = validate_package_id(request.subject_id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
     active_model = request.model_name or settings.DEFAULT_CHAT_MODEL
     cloud_key = request.cloud_api_key.strip() if request.cloud_api_key else ""
     provider = (request.cloud_provider or "gemini").lower()
@@ -191,7 +197,7 @@ async def chat_stream(request: ChatStreamRequest):
 
     retrieved_chunks = []
     try:
-        retriever = HybridRetriever(subject_id=request.subject_id)
+        retriever = HybridRetriever(subject_id=safe_subject_id)
         retrieved_chunks = await retriever.retrieve(
             query=retrieval_query,
             limit=4,
@@ -219,13 +225,13 @@ async def chat_stream(request: ChatStreamRequest):
     )
 
     system_prompt = (
-        f"You are an expert curriculum-grounded AI Tutor for {request.subject_id.replace('-', ' ').title()}.\n"
+        f"You are an expert curriculum-grounded AI Tutor for {safe_subject_id.replace('-', ' ').title()}.\n"
         "Your answers must be grounded strictly in the syllabus, textbooks, course notes, and .rssh course packages provided below.\n"
         f"{marks_instruction}\n"
         "Always explain clearly with conceptual intuition, formulas, and key points.\n"
         "Cite relevant textbook sections or syllabus units when explaining.\n"
         "If a question is outside the course scope, answer politely while highlighting the nearest syllabus topic.\n\n"
-        f"--- CURRICULUM CONTEXT ---\n{context_text if context_text else 'Course Subject: ' + request.subject_id.replace('-', ' ').title()}\n--- END CONTEXT ---"
+        f"--- CURRICULUM CONTEXT ---\n{context_text if context_text else 'Course Subject: ' + safe_subject_id.replace('-', ' ').title()}\n--- END CONTEXT ---"
     )
 
     temperature = request.parameters.temperature if request.parameters else 0.3
@@ -292,7 +298,7 @@ async def chat_stream(request: ChatStreamRequest):
         if not stream_successful:
             try:
                 rag_chain = CurriculumRAGChain(
-                    subject_id=request.subject_id,
+                    subject_id=safe_subject_id,
                     model_name=active_model,
                     temperature=temperature
                 )

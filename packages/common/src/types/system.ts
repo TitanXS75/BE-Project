@@ -37,9 +37,9 @@ export interface SystemDiagnostics {
   };
   hardware: {
     os: string;
-    cpu_cores: number;
-    ram_total_gb: number;
-    ram_available_gb: number;
+    cpu_cores: number | null;
+    ram_total_gb: number | null;
+    ram_available_gb: number | null;
     gpu: string;
   };
   ollama: OllamaDiagnostics;
@@ -54,8 +54,8 @@ export interface ModelRecommendation {
   display_name: string;
   reason: string;
   speed_rating: string;
-  ram_detected_gb: number;
-  cpu_cores_detected: number;
+  ram_detected_gb: number | null;
+  cpu_cores_detected: number | null;
   gemini_api_key_valid: boolean;
   gemini_consultation_used: boolean;
   alternatives: Array<{
