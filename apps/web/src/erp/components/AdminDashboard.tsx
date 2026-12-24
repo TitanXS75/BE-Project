@@ -376,7 +376,7 @@ export function AdminDashboard({
                           <span className="text-[9px] uppercase font-bold text-[#0071e3]">
                             {eventDate.split(" ")[0]}
                           </span>
-                          <span className="text-xs font-extrabold leading-none">
+                          <span className="text-xs font-bold leading-none">
                             {eventDate.split(" ")[1]}
                           </span>
                         </div>

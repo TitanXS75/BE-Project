@@ -71,12 +71,12 @@ export function DownloadScreen({ onBack, onStart }: DownloadScreenProps) {
 
         <div className="hidden sm:flex items-center gap-2.5 min-w-0">
           <AxiomLogo className="h-7 w-7 flex-shrink-0" />
-          <span className="text-base font-extrabold tracking-tight text-white truncate">AXIOM DESKTOP</span>
+          <span className="text-base font-bold tracking-tight text-white truncate">AXIOM DESKTOP</span>
         </div>
 
         <button
           onClick={onStart}
-          className="px-4 sm:px-6 py-2 sm:py-2.5 rounded-full bg-white text-black text-xs sm:text-sm font-bold shadow-lg hover:bg-neutral-200 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer shrink-0"
+          className="px-4 sm:px-6 py-2 sm:py-2.5 rounded-full bg-white text-black text-xs sm:text-sm font-semibold shadow-lg hover:bg-neutral-200 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer shrink-0"
         >
           Web Setup
         </button>
@@ -86,7 +86,7 @@ export function DownloadScreen({ onBack, onStart }: DownloadScreenProps) {
       <main className="w-full max-w-[1440px] mx-auto py-8 z-10 flex flex-col gap-8 flex-1">
         {/* Title */}
         <div className="text-center max-w-4xl mx-auto">
-          <h1 className="text-3xl sm:text-5xl md:text-6xl font-black tracking-tight text-white leading-tight">
+          <h1 className="text-3xl sm:text-5xl md:text-6xl font-bold tracking-tight text-white leading-tight">
             Download Axiom for Desktop
           </h1>
           <p className="text-xs sm:text-sm md:text-base text-[#86868b] mt-3 leading-relaxed max-w-3xl mx-auto">
@@ -125,7 +125,7 @@ export function DownloadScreen({ onBack, onStart }: DownloadScreenProps) {
               <button
                 onClick={handleStartDownload}
                 disabled={checking}
-                className="w-full sm:w-auto px-10 py-4 rounded-full bg-white text-black text-base font-bold shadow-xl hover:bg-neutral-200 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer flex items-center justify-center gap-3 disabled:opacity-60"
+                className="w-full sm:w-auto px-10 py-4 rounded-full bg-white text-black text-base font-semibold shadow-xl hover:bg-neutral-200 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer flex items-center justify-center gap-3 disabled:opacity-60"
               >
                 {checking ? (
                   <>

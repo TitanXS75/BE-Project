@@ -262,7 +262,7 @@ export function AttendanceTracker() {
                             onClick={() => handleStatusToggle(stu.id, "present")}
                             className={`px-3 py-1 rounded-lg font-semibold text-[10px] transition-all cursor-pointer ${
                               status === "present"
-                                ? "bg-[#30d158] text-black font-bold"
+                                ? "bg-[#30d158] text-black"
                                 : "text-[#86868b] hover:text-white"
                             }`}
                           >
@@ -272,7 +272,7 @@ export function AttendanceTracker() {
                             onClick={() => handleStatusToggle(stu.id, "absent")}
                             className={`px-3 py-1 rounded-lg font-semibold text-[10px] transition-all cursor-pointer ${
                               status === "absent"
-                                ? "bg-red-500 text-white font-bold"
+                                ? "bg-red-500 text-white"
                                 : "text-[#86868b] hover:text-white"
                             }`}
                           >
@@ -282,7 +282,7 @@ export function AttendanceTracker() {
                             onClick={() => handleStatusToggle(stu.id, "late")}
                             className={`px-3 py-1 rounded-lg font-semibold text-[10px] transition-all cursor-pointer ${
                               status === "late"
-                                ? "bg-[#ff9f0a] text-black font-bold"
+                                ? "bg-[#ff9f0a] text-black"
                                 : "text-[#86868b] hover:text-white"
                             }`}
                           >

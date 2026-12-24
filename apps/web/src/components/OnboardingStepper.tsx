@@ -66,7 +66,7 @@ export function OnboardingStepper({
         <span className="text-xs font-bold text-[#0071e3] uppercase tracking-wider">
           Guided System Setup
         </span>
-        <h1 className="text-xl sm:text-3xl font-extrabold text-white tracking-tight mt-1">
+        <h1 className="text-xl sm:text-3xl font-bold text-white tracking-tight mt-1">
           Configure Your Axiom Environment
         </h1>
         <p className="text-xs sm:text-sm text-[#86868b] mt-1 max-w-xl mx-auto">

@@ -777,7 +777,7 @@ export function StudentWorkspace({
                 </div>
 
                 <div className="flex items-baseline gap-2 self-start sm:self-auto">
-                  <span className="text-4xl font-extrabold text-white font-mono">
+                  <span className="text-4xl font-bold text-white font-mono">
                     {localGradeResult.score_percentage}%
                   </span>
                   <span className="text-xs text-[#86868b] uppercase font-semibold">Score</span>

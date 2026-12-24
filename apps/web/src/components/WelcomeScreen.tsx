@@ -23,6 +23,7 @@ interface WelcomeScreenProps {
   onStart: () => void;
   onHowItWorks?: () => void;
   onDownloadExe?: () => void;
+  onOpenAdminErp?: () => void;
 }
 
 const techStackLogos = [
@@ -155,7 +156,7 @@ const developerItems: FlowingMenuItem[] = [
   }
 ];
 
-export function WelcomeScreen({ onStart, onHowItWorks, onDownloadExe }: WelcomeScreenProps) {
+export function WelcomeScreen({ onStart, onHowItWorks, onDownloadExe, onOpenAdminErp }: WelcomeScreenProps) {
   return (
     <div className="min-h-screen w-full flex flex-col justify-between py-6 px-4 sm:px-10 lg:px-16 bg-black text-[#f5f5f7] relative overflow-x-hidden">
       {/* Ambient background glows */}
@@ -176,7 +177,7 @@ export function WelcomeScreen({ onStart, onHowItWorks, onDownloadExe }: WelcomeS
                 <AxiomLogo className="h-12 w-12 sm:h-15 sm:w-15 transition-transform duration-300 group-hover:scale-105" />
               </div>
               <div className="flex flex-col justify-center">
-                <span className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-white leading-none">
+                <span className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-white leading-none">
                   Axiom
                 </span>
               </div>
@@ -334,7 +335,52 @@ export function WelcomeScreen({ onStart, onHowItWorks, onDownloadExe }: WelcomeS
         </div>
       </section>
 
-      {/* SECTION 3: FULL-WIDTH DEVELOPERS SECTION */}
+      {/* SECTION 3: INSTITUTION ADMIN ERP */}
+      <section className="w-full max-w-[1440px] mx-auto pt-8 pb-10 border-t border-white/[0.08] z-10">
+        <div className="apple-card relative overflow-hidden rounded-3xl border border-white/10 hover:border-[#30d158]/30 transition-all shadow-2xl p-5 sm:p-8 lg:p-10 flex flex-col md:flex-row items-center gap-6 lg:gap-10">
+          <div className="pointer-events-none absolute -right-20 -top-20 w-[420px] h-[280px] bg-[#30d158]/10 blur-[130px] rounded-full" />
+
+          {/* 3D Showcase Image */}
+          <div className="relative w-full md:w-64 lg:w-72 h-44 sm:h-48 rounded-2xl bg-[#0c0c0e] border border-white/[0.08] flex items-center justify-center p-4 overflow-hidden shrink-0">
+            <div className="absolute inset-0 opacity-25 blur-2xl bg-[#30d158]" />
+            <img
+              src="./assets/3d/role_admin_3d.jpg"
+              alt="Institution Admin ERP"
+              className="relative z-10 max-h-full max-w-full object-contain rounded-xl shadow-2xl"
+            />
+          </div>
+
+          {/* Content */}
+          <div className="relative z-10 flex-1 flex flex-col items-center md:items-start text-center md:text-left gap-3">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#30d158]/10 border border-[#30d158]/25 text-[#30d158]">
+              <ShieldCheck className="h-4 w-4" />
+              <span className="text-xs font-semibold tracking-wider uppercase">
+                Academic Operations
+              </span>
+            </div>
+
+            <h2 className="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-white">
+              Institution Admin ERP
+            </h2>
+
+            <p className="text-xs sm:text-sm md:text-base text-[#86868b] max-w-xl leading-relaxed">
+              Manage student admissions, faculty records, attendance, exams, timetables, and circulars from one centralized portal.
+            </p>
+
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={onOpenAdminErp}
+                className="px-6 py-3 rounded-2xl bg-[#30d158] hover:bg-[#34e060] text-black text-sm font-semibold transition-all shadow-lg hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+              >
+                Open Admin ERP
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION 4: FULL-WIDTH DEVELOPERS SECTION */}
       <section className="w-full max-w-[1440px] mx-auto pt-8 pb-10 border-t border-white/[0.08] z-10">
         <div className="flex items-center justify-between mb-3.5">
           <div className="flex items-center gap-2">

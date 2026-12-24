@@ -19,6 +19,12 @@ export const API_BASE_URL =
   "http://127.0.0.1:8000/api/v1";
 
 const SESSION_TOKEN_STORAGE_KEY = "axiom_session_token";
+const AUTH_USER_STORAGE_KEY = "axiom_authenticated_user";
+const OFFLINE_TOKEN_PREFIX = "local_offline_";
+// Temporary bypass so any credentials work before the real backend is connected.
+// Set VITE_STRICT_AUTH=true (or remove this fallback) once backend auth is required.
+const ALLOW_ANY_CREDENTIAL_LOGIN =
+  (import.meta as any).env?.VITE_STRICT_AUTH !== "true";
 let desktopLocalApiToken: string | null = null;
 let desktopLocalTokenInitPromise: Promise<string | null> | null = null;
 
@@ -58,7 +64,54 @@ export interface AuthSessionResponse {
   user: AuthUserPayload;
   token: string;
   expires_at: string;
-  provider: "local" | "supabase";
+  provider: "local" | "supabase" | "offline";
+}
+
+export function isOfflineAuthToken(token: string | null): boolean {
+  return Boolean(token && token.startsWith(OFFLINE_TOKEN_PREFIX));
+}
+
+function createOfflineAuthSession(payload: {
+  name?: string;
+  email: string;
+  role: "student" | "teacher" | "admin";
+  idNumber?: string;
+  department?: string;
+  remember_device?: boolean;
+}): AuthSessionResponse {
+  const roleLabel =
+    payload.role === "student"
+      ? "Student"
+      : payload.role === "teacher"
+        ? "Teacher"
+        : "Admin";
+  const cleanEmail = payload.email.trim() || `${payload.role}@axiom.local`;
+  const derivedName =
+    payload.name?.trim() ||
+    cleanEmail.split("@")[0]?.replace(/[._-]+/g, " ").trim() ||
+    `${roleLabel} User`;
+  const tokenSuffix =
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+  const token = `${OFFLINE_TOKEN_PREFIX}${tokenSuffix}`;
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+
+  setStoredAuthToken(token, payload.remember_device ?? true);
+
+  return {
+    user: {
+      id: `offline-${payload.role}`,
+      name: derivedName,
+      email: cleanEmail,
+      role: payload.role,
+      idNumber: payload.idNumber,
+      department: payload.department
+    },
+    token,
+    expires_at: expiresAt,
+    provider: "offline"
+  };
 }
 
 export function getStoredAuthToken(): string | null {
@@ -93,7 +146,7 @@ export function setStoredAuthToken(token: string | null, remember: boolean = tru
 export function getAuthHeaders(extra: Record<string, string> = {}): Record<string, string> {
   const headers: Record<string, string> = { ...extra };
   const token = getStoredAuthToken();
-  if (token) {
+  if (token && !isOfflineAuthToken(token)) {
     headers.Authorization = `Bearer ${token}`;
   }
   if (desktopLocalApiToken) {
@@ -116,11 +169,25 @@ export async function loginLocalAccount(payload: {
       body: JSON.stringify(payload)
     });
   } catch {
+    if (ALLOW_ANY_CREDENTIAL_LOGIN) {
+      return createOfflineAuthSession({
+        email: payload.email,
+        role: payload.role,
+        remember_device: payload.remember_device
+      });
+    }
     throw new Error("Local API server is unreachable. Start apps/local-api on port 8000 and try again.");
   }
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    if (ALLOW_ANY_CREDENTIAL_LOGIN) {
+      return createOfflineAuthSession({
+        email: payload.email,
+        role: payload.role,
+        remember_device: payload.remember_device
+      });
+    }
     throw new Error(data.detail || "Unable to sign in with the provided credentials.");
   }
   setStoredAuthToken(data.token, payload.remember_device ?? true);
@@ -144,11 +211,31 @@ export async function registerLocalAccount(payload: {
       body: JSON.stringify(payload)
     });
   } catch {
+    if (ALLOW_ANY_CREDENTIAL_LOGIN) {
+      return createOfflineAuthSession({
+        name: payload.full_name,
+        email: payload.email,
+        role: payload.role,
+        idNumber: payload.id_number,
+        department: payload.department,
+        remember_device: payload.remember_device
+      });
+    }
     throw new Error("Local API server is unreachable. Start apps/local-api on port 8000 and try again.");
   }
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    if (ALLOW_ANY_CREDENTIAL_LOGIN) {
+      return createOfflineAuthSession({
+        name: payload.full_name,
+        email: payload.email,
+        role: payload.role,
+        idNumber: payload.id_number,
+        department: payload.department,
+        remember_device: payload.remember_device
+      });
+    }
     throw new Error(data.detail || "Unable to create account.");
   }
   setStoredAuthToken(data.token, payload.remember_device ?? true);
@@ -158,6 +245,26 @@ export async function registerLocalAccount(payload: {
 export async function fetchCurrentAuthUser(): Promise<AuthSessionResponse | null> {
   const token = getStoredAuthToken();
   if (!token) return null;
+  if (isOfflineAuthToken(token)) {
+    try {
+      const savedRaw =
+        window.localStorage.getItem(AUTH_USER_STORAGE_KEY) ||
+        window.sessionStorage.getItem(AUTH_USER_STORAGE_KEY);
+      if (!savedRaw) {
+        setStoredAuthToken(null);
+        return null;
+      }
+      const savedUser = JSON.parse(savedRaw) as AuthUserPayload;
+      return {
+        user: savedUser,
+        token,
+        expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+        provider: "offline"
+      };
+    } catch {
+      return null;
+    }
+  }
   try {
     const res = await fetch(`${API_BASE_URL}/auth/me`, {
       headers: getAuthHeaders()
@@ -181,7 +288,7 @@ export async function fetchCurrentAuthUser(): Promise<AuthSessionResponse | null
 export async function logoutAuthSession(): Promise<void> {
   const token = getStoredAuthToken();
   try {
-    if (token) {
+    if (token && !isOfflineAuthToken(token)) {
       await fetch(`${API_BASE_URL}/auth/logout`, {
         method: "POST",
         headers: getAuthHeaders()

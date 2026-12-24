@@ -38,13 +38,31 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Headings with high-contrast display typography */
-h1, h2, h3, h4, h5, h6 {
+/* Headings and buttons share the same sans typography */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+button {
+  font-family: var(--font-sans);
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
   letter-spacing: -0.03em;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
-code, kbd, samp, pre {
+code,
+kbd,
+samp,
+pre {
   font-family: var(--font-mono);
 }
 
@@ -169,10 +187,13 @@ select option:checked {
 
 /* Apple Concentric Glow Loader */
 @keyframes applePulseGlow {
-  0%, 100% {
+
+  0%,
+  100% {
     opacity: 0.6;
     transform: scale(0.96);
   }
+
   50% {
     opacity: 1;
     transform: scale(1.04);
@@ -188,14 +209,14 @@ select option:checked {
   0% {
     background-position: -200% 0;
   }
+
   100% {
     background-position: 200% 0;
   }
 }
 
 .skeleton-shimmer {
-  background: linear-gradient(90deg, rgba(255,255,255,0.03) 25%, rgba(255,255,255,0.09) 37%, rgba(255,255,255,0.03) 63%);
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.03) 25%, rgba(255, 255, 255, 0.09) 37%, rgba(255, 255, 255, 0.03) 63%);
   background-size: 200% 100%;
   animation: shimmer 1.6s infinite ease-in-out;
 }
-

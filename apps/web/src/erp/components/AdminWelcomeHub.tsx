@@ -28,7 +28,7 @@ export function AdminWelcomeHub({ onEnterTab }: AdminWelcomeHubProps) {
               <ShieldCheck className="h-4 w-4" />
               <span>Enterprise ERP System Connected</span>
             </div>
-            <h1 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight leading-tight">
+            <h1 className="text-3xl sm:text-4xl font-bold text-white tracking-tight leading-tight">
               Institutional Administration Center
             </h1>
             <p className="text-xs sm:text-sm text-[#86868b] mt-2 max-w-2xl leading-relaxed">
@@ -39,7 +39,7 @@ export function AdminWelcomeHub({ onEnterTab }: AdminWelcomeHubProps) {
           <div className="flex flex-col sm:flex-row items-center gap-3">
             <button
               onClick={() => onEnterTab("dashboard")}
-              className="btn-apple-primary px-6 py-3 rounded-full text-xs font-bold w-full sm:w-auto cursor-pointer shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-all"
+              className="btn-apple-primary px-6 py-3 rounded-full text-xs font-semibold w-full sm:w-auto cursor-pointer shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-all"
             >
               Open Live Dashboard
             </button>

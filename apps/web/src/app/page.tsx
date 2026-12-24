@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { WelcomeScreen } from "@/components/WelcomeScreen";
 import { ArchitectureScreen } from "@/components/ArchitectureScreen";
 import { DownloadScreen } from "@/components/DownloadScreen";
@@ -38,13 +38,132 @@ import {
 } from "@/lib/api";
 import { isSupabaseConfigured, supabase } from "@/erp/supabase";
 
-type AppScreen = "welcome" | "architecture" | "download" | "onboarding" | "system_check" | "model_recommendation" | "role_selection" | "auth" | "workspace";
+type AppScreen = "welcome" | "architecture" | "download" | "onboarding" | "system_check" | "model_recommendation" | "role_selection" | "auth" | "admin_auth" | "workspace";
 type Mode = "student" | "teacher" | "admin";
 
+const SCREEN_PATHS: Record<AppScreen, string> = {
+  welcome: "/home",
+  architecture: "/learnmore",
+  download: "/download",
+  role_selection: "/role",
+  auth: "/login",
+  admin_auth: "/admin",
+  onboarding: "/onboarding",
+  system_check: "/system-check",
+  model_recommendation: "/model-recommendation",
+  workspace: "/workspace"
+};
+
+const PATH_TO_SCREEN: Record<string, AppScreen> = {
+  "/": "welcome",
+  "/home": "welcome",
+  "/learnmore": "architecture",
+  "/learn-more": "architecture",
+  "/architecture": "architecture",
+  "/download": "download",
+  "/role": "role_selection",
+  "/roles": "role_selection",
+  "/login": "auth",
+  "/auth": "auth",
+  "/admin": "admin_auth",
+  "/admin-login": "admin_auth",
+  "/onboarding": "onboarding",
+  "/system-check": "system_check",
+  "/model-recommendation": "model_recommendation",
+  "/workspace": "workspace"
+};
+
+function getInitialMode(initialScreen: AppScreen): Mode {
+  if (initialScreen === "admin_auth") return "admin";
+  if (typeof window !== "undefined") {
+    try {
+      const saved = sessionStorage.getItem("axiom_selected_role");
+      if (saved === "teacher" || saved === "student") return saved;
+    } catch {
+      // ignore
+    }
+  }
+  return "student";
+}
+
+function isFileProtocol(): boolean {
+  return typeof window !== "undefined" && window.location.protocol === "file:";
+}
+
+function normalizePath(rawPath: string): string {
+  const cleaned = rawPath.toLowerCase().replace(/\/+$/, "");
+  return cleaned === "" ? "/" : cleaned;
+}
+
+function getScreenFromLocation(): AppScreen {
+  if (typeof window === "undefined") return "welcome";
+  const raw = isFileProtocol()
+    ? window.location.hash.replace(/^#/, "")
+    : window.location.pathname;
+  return PATH_TO_SCREEN[normalizePath(raw)] ?? "welcome";
+}
+
+function syncUrlForScreen(screen: AppScreen, replace = false): void {
+  if (typeof window === "undefined") return;
+  const targetPath = SCREEN_PATHS[screen];
+  if (isFileProtocol()) {
+    const targetHash = `#${targetPath}`;
+    if (window.location.hash !== targetHash) {
+      if (replace) {
+        window.history.replaceState({ screen }, "", targetHash);
+      } else {
+        window.history.pushState({ screen }, "", targetHash);
+      }
+    }
+    return;
+  }
+  if (window.location.pathname !== targetPath) {
+    const url = `${targetPath}${window.location.search}${window.location.hash}`;
+    if (replace) {
+      window.history.replaceState({ screen }, "", url);
+    } else {
+      window.history.pushState({ screen }, "", url);
+    }
+  }
+}
+
 export default function Home() {
-  // Navigation Screens
-  const [currentScreen, setCurrentScreen] = useState<AppScreen>("welcome");
-  const [mode, setMode] = useState<Mode>("student");
+  // Navigation Screens (synchronized with URL path so reloads preserve the active page)
+  const [currentScreen, setCurrentScreen] = useState<AppScreen>(() => getScreenFromLocation());
+  const [mode, setMode] = useState<Mode>(() => getInitialMode(getScreenFromLocation()));
+
+  const navigateTo = useCallback((screen: AppScreen, options?: { replace?: boolean }) => {
+    setCurrentScreen(screen);
+    syncUrlForScreen(screen, options?.replace ?? false);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "auto" });
+    }
+  }, []);
+
+  useEffect(() => {
+    syncUrlForScreen(getScreenFromLocation(), true);
+    const handleLocationChange = () => {
+      const nextScreen = getScreenFromLocation();
+      setCurrentScreen(nextScreen);
+      if (nextScreen === "admin_auth") {
+        setMode("admin");
+        setPortalView("erp");
+      } else if (nextScreen === "auth") {
+        setMode(getInitialMode("auth"));
+        setPortalView("workspace");
+      }
+    };
+    window.addEventListener("popstate", handleLocationChange);
+    if (isFileProtocol()) {
+      window.addEventListener("hashchange", handleLocationChange);
+    }
+    return () => {
+      window.removeEventListener("popstate", handleLocationChange);
+      if (isFileProtocol()) {
+        window.removeEventListener("hashchange", handleLocationChange);
+      }
+    };
+  }, []);
   const [primaryRole, setPrimaryRole] = useState<"student" | "teacher">("student");
   const [portalView, setPortalView] = useState<"workspace" | "erp">("workspace");
   const [portalTransition, setPortalTransition] = useState<"to_erp" | "to_workspace" | null>(null);
@@ -373,7 +492,7 @@ export default function Home() {
         setSubjectsList([]);
       }
 
-      // Restore and verify any active local auth session token
+      // Restore and verify any active local/offline auth session token
       try {
         const session = await fetchCurrentAuthUser();
         if (session?.user) {
@@ -382,18 +501,22 @@ export default function Home() {
             email: session.user.email,
             role: session.user.role,
             idNumber: session.user.idNumber,
-            department: session.user.department
+            department: session.user.department,
+            provider: session.provider
           });
         } else if (isSupabaseConfigured && supabase) {
           const { data } = await supabase.auth.getUser();
           if (data?.user) {
-            const savedRaw = localStorage.getItem("axiom_authenticated_user");
+            const savedRaw =
+              localStorage.getItem("axiom_authenticated_user") ||
+              sessionStorage.getItem("axiom_authenticated_user");
             if (savedRaw) {
               setAuthenticatedUser(JSON.parse(savedRaw));
             }
           }
         } else {
           localStorage.removeItem("axiom_authenticated_user");
+          sessionStorage.removeItem("axiom_authenticated_user");
         }
       } catch {
         // Ignore session restore error when backend is offline
@@ -468,19 +591,24 @@ export default function Home() {
 
   // Handle "Get Started" -> Opens Role Selection first
   const handleOpenRoleSelection = () => {
-    setCurrentScreen("role_selection");
+    navigateTo("role_selection");
   };
 
-  // Handle Role Chosen -> Sets role and redirects to login/signup page
+  // Handle Role Chosen -> Sets role and redirects to the dedicated login screen
   const handleRoleChosen = (selectedRole: Mode) => {
     setMode(selectedRole);
     setPortalView(selectedRole === "admin" ? "erp" : "workspace");
-    if (selectedRole === "teacher") {
-      setPrimaryRole("teacher");
-    } else if (selectedRole === "student") {
-      setPrimaryRole("student");
+    if (selectedRole === "admin") {
+      navigateTo("admin_auth");
+      return;
     }
-    setCurrentScreen("auth");
+    try {
+      sessionStorage.setItem("axiom_selected_role", selectedRole);
+    } catch {
+      // ignore
+    }
+    setPrimaryRole(selectedRole);
+    navigateTo("auth");
   };
 
   // Handle Authentication Success -> Sets user and launches real Stepper calibration
@@ -497,7 +625,7 @@ export default function Home() {
     // Launch real hardware diagnostics and recommendation scan for stepper
     setIsScanning(true);
     setScanStep(1);
-    setCurrentScreen("onboarding");
+    navigateTo("onboarding");
 
     try {
       const diag = await fetchSystemDiagnostics();
@@ -687,45 +815,56 @@ export default function Home() {
       {currentScreen === "welcome" && (
         <WelcomeScreen
           onStart={handleOpenRoleSelection}
-          onHowItWorks={() => setCurrentScreen("architecture")}
-          onDownloadExe={() => setCurrentScreen("download")}
+          onHowItWorks={() => navigateTo("architecture")}
+          onDownloadExe={() => navigateTo("download")}
+          onOpenAdminErp={() => handleRoleChosen("admin")}
         />
       )}
 
       {/* ─── SCREEN 1.2: REAL-TIME ARCHITECTURE & HOW IT WORKS ─── */}
       {currentScreen === "architecture" && (
         <ArchitectureScreen
-          onBack={() => setCurrentScreen("welcome")}
+          onBack={() => navigateTo("welcome")}
           onStart={handleOpenRoleSelection}
-          onDownloadExe={() => setCurrentScreen("download")}
+          onDownloadExe={() => navigateTo("download")}
         />
       )}
 
       {/* ─── SCREEN 1.3: DOWNLOAD EXE (ELECTRON CONTAINER) ─── */}
       {currentScreen === "download" && (
         <DownloadScreen
-          onBack={() => setCurrentScreen("welcome")}
+          onBack={() => navigateTo("welcome")}
           onStart={handleOpenRoleSelection}
-          onHowItWorks={() => setCurrentScreen("architecture")}
+          onHowItWorks={() => navigateTo("architecture")}
         />
       )}
 
-      {/* ─── SCREEN 2: ROLE SELECTION (3 VERTICAL CARDS WITH 3D LOGOS) ─── */}
+      {/* ─── SCREEN 2: ROLE SELECTION (STUDENT & TEACHER ONLY) ─── */}
       {currentScreen === "role_selection" && (
         <RoleSelectionScreen
           onSelectRole={(selectedRole) => handleRoleChosen(selectedRole)}
-          onBack={() => setCurrentScreen("welcome")}
-          onExitHome={() => setCurrentScreen("welcome")}
+          onBack={() => navigateTo("welcome")}
+          onExitHome={() => navigateTo("welcome")}
         />
       )}
 
-      {/* ─── SCREEN 2.5: AUTHENTICATION (LOGIN & SIGN UP) ─── */}
+      {/* ─── SCREEN 2.5: STUDENT / TEACHER AUTHENTICATION ─── */}
       {currentScreen === "auth" && (
         <AuthScreen
-          initialRole={mode}
+          initialRole={mode === "admin" ? "student" : mode}
           onAuthSuccess={handleAuthSuccess}
-          onBackToRoles={() => setCurrentScreen("role_selection")}
-          onExitHome={() => setCurrentScreen("welcome")}
+          onBackToRoles={() => navigateTo("role_selection")}
+          onExitHome={() => navigateTo("welcome")}
+        />
+      )}
+
+      {/* ─── SCREEN 2.6: STANDALONE INSTITUTION ADMIN ERP LOGIN ─── */}
+      {currentScreen === "admin_auth" && (
+        <AuthScreen
+          initialRole="admin"
+          onAuthSuccess={handleAuthSuccess}
+          onBackToRoles={() => navigateTo("welcome")}
+          onExitHome={() => navigateTo("welcome")}
         />
       )}
 
@@ -754,9 +893,9 @@ export default function Home() {
             setStudentInHub(true);
             setTeacherInHub(true);
             setAdminInHub(true);
-            setCurrentScreen("workspace");
+            navigateTo("workspace");
           }}
-          onBackToHome={() => setCurrentScreen("role_selection")}
+          onBackToHome={() => navigateTo("role_selection")}
         />
       )}
 
@@ -765,8 +904,8 @@ export default function Home() {
         <SystemCheckScreen
           diagnostics={diagnostics}
           scanStep={scanStep}
-          onBack={() => setCurrentScreen("role_selection")}
-          onContinue={() => setCurrentScreen("model_recommendation")}
+          onBack={() => navigateTo("role_selection")}
+          onContinue={() => navigateTo("model_recommendation")}
         />
       )}
 
@@ -782,8 +921,8 @@ export default function Home() {
           setSelectedModel={setSelectedModel}
           isRecommending={isRecommending}
           onAnalyzeGemini={handleAnalyzeWithGemini}
-          onBack={() => setCurrentScreen("system_check")}
-          onContinue={() => setCurrentScreen("workspace")}
+          onBack={() => navigateTo("system_check")}
+          onContinue={() => navigateTo("workspace")}
         />
       )}
 
@@ -1031,6 +1170,7 @@ export default function Home() {
               await logoutAuthSession();
               try {
                 localStorage.removeItem("axiom_authenticated_user");
+                sessionStorage.removeItem("axiom_authenticated_user");
               } catch {
                 // ignore
               }
@@ -1039,7 +1179,7 @@ export default function Home() {
               setStudentInHub(true);
               setTeacherInHub(true);
               setAdminInHub(true);
-              setCurrentScreen("welcome");
+              navigateTo("welcome", { replace: true });
             }}
           />
 

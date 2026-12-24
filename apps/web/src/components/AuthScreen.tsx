@@ -28,7 +28,7 @@ export interface AuthUser {
   role: "student" | "teacher" | "admin";
   idNumber?: string;
   department?: string;
-  provider?: "local" | "supabase";
+  provider?: "local" | "supabase" | "offline";
 }
 
 interface AuthScreenProps {
@@ -41,9 +41,11 @@ interface AuthScreenProps {
 export function AuthScreen({
   initialRole,
   onAuthSuccess,
-  onBackToRoles
+  onBackToRoles,
+  onExitHome
 }: AuthScreenProps) {
-  const [role, setRole] = useState<"student" | "teacher" | "admin">(initialRole);
+  const role = initialRole;
+  const isAdmin = role === "admin";
   const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
   const [showPassword, setShowPassword] = useState(false);
   const [rememberDevice, setRememberDevice] = useState(true);
@@ -117,7 +119,7 @@ export function AuthScreen({
         setErrorMsg("Please provide your full legal name.");
         return;
       }
-      if (password.length < 6) {
+      if (isSupabaseConfigured && password.length < 6) {
         setErrorMsg("Password must contain at least 6 characters.");
         return;
       }
@@ -214,22 +216,20 @@ export function AuthScreen({
           role: response.user.role,
           idNumber: response.user.idNumber,
           department: response.user.department,
-          provider: "local"
+          provider: response.provider
         };
       }
 
-      if (rememberDevice) {
-        try {
+      try {
+        localStorage.removeItem("axiom_authenticated_user");
+        sessionStorage.removeItem("axiom_authenticated_user");
+        if (rememberDevice) {
           localStorage.setItem("axiom_authenticated_user", JSON.stringify(verifiedUser));
-        } catch {
-          // ignore
+        } else {
+          sessionStorage.setItem("axiom_authenticated_user", JSON.stringify(verifiedUser));
         }
-      } else {
-        try {
-          localStorage.removeItem("axiom_authenticated_user");
-        } catch {
-          // ignore
-        }
+      } catch {
+        // ignore
       }
 
       onAuthSuccess(verifiedUser);
@@ -241,134 +241,86 @@ export function AuthScreen({
     }
   };
 
-  const roleSwitchOptions = [
-    {
-      id: "student" as const,
-      label: "Student",
-      icon: <GraduationCap className="h-5 w-5" />,
-      accent: "#0071e3"
-    },
-    {
-      id: "teacher" as const,
-      label: "Teacher",
-      icon: <BookOpen className="h-5 w-5" />,
-      accent: "#ff9f0a"
-    },
-    {
-      id: "admin" as const,
-      label: "Admin",
-      icon: <ShieldCheck className="h-5 w-5" />,
-      accent: "#30d158"
-    }
-  ];
-
   return (
-    <div className="min-h-[100dvh] w-full bg-black text-[#f5f5f7] flex flex-col justify-start items-center px-4 sm:px-6 lg:px-10 py-4 sm:py-8 select-none antialiased relative overflow-x-hidden">
+    <div className="min-h-[100dvh] w-full bg-black text-[#f5f5f7] flex flex-col justify-start lg:justify-center items-center px-3.5 sm:px-6 lg:px-10 py-3.5 sm:py-8 select-none antialiased relative overflow-x-hidden">
       {/* Dynamic Ambient Blur Glow */}
       <div
-        className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[720px] h-[720px] rounded-full blur-[160px] pointer-events-none transition-all duration-700 opacity-60"
+        className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[320px] h-[320px] sm:w-[720px] sm:h-[720px] rounded-full blur-[120px] sm:blur-[160px] pointer-events-none transition-all duration-700 opacity-60"
         style={{ backgroundColor: currentTheme.glowColor }}
       />
 
       {/* ─── TOP NAVIGATION ROW ─── */}
-      <div className="w-full max-w-[1240px] mx-auto flex items-center justify-between mb-4 sm:mb-6 z-20">
+      <div className="w-full max-w-[1240px] mx-auto flex items-center justify-between gap-2 mb-3.5 sm:mb-6 z-20">
         <button
           type="button"
-          onClick={onBackToRoles}
-          className="flex items-center gap-2 px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full bg-[#161618]/90 hover:bg-[#1c1c1e] text-xs sm:text-sm font-medium text-[#86868b] hover:text-white border border-white/10 backdrop-blur-xl transition-all cursor-pointer shadow-xl active:scale-95"
+          onClick={isAdmin ? onExitHome : onBackToRoles}
+          className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full bg-[#161618]/90 hover:bg-[#1c1c1e] text-xs sm:text-sm font-medium text-[#86868b] hover:text-white border border-white/10 backdrop-blur-xl transition-all cursor-pointer shadow-xl active:scale-95 shrink-0"
         >
           <ChevronLeft className="h-4 w-4" />
-          <span>Change Role</span>
+          <span>{isAdmin ? "Home" : "Change Role"}</span>
         </button>
 
-        <span className={`text-[10px] sm:text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full border backdrop-blur-md ${currentTheme.badgeColor}`}>
+        <span className={`text-[10px] sm:text-xs font-semibold uppercase tracking-wider px-2.5 sm:px-3 py-1 rounded-full border backdrop-blur-md truncate ${currentTheme.badgeColor}`}>
           {currentTheme.name}
         </span>
       </div>
 
       {/* ─── MAIN AUTH CARD CONTAINER ─── */}
       <main className="w-full max-w-[1240px] mx-auto relative z-10">
-        <div className="w-full rounded-3xl bg-[#161618]/90 border border-white/10 backdrop-blur-2xl shadow-[0_24px_60px_rgba(0,0,0,0.85)] overflow-hidden grid grid-cols-1 lg:grid-cols-12 transition-all duration-300">
+        <div className="w-full rounded-2xl sm:rounded-3xl bg-[#161618]/90 border border-white/10 backdrop-blur-2xl shadow-[0_24px_60px_rgba(0,0,0,0.85)] overflow-hidden grid grid-cols-1 lg:grid-cols-12 transition-all duration-300">
           
-          {/* ─── LEFT SHOWCASE PANEL ─── */}
-          <div className="lg:col-span-5 bg-[#0e0e10] p-5 sm:p-7 lg:p-9 border-b lg:border-b-0 lg:border-r border-white/[0.08] flex flex-col justify-between gap-5 relative overflow-hidden transition-all duration-300">
-            <div className="flex flex-col gap-4 sm:gap-5 relative z-10">
+          {/* ─── LEFT SHOWCASE PANEL (Desktop lg+) ─── */}
+          <div className="hidden lg:flex lg:col-span-5 bg-[#0e0e10] p-9 border-r border-white/[0.08] flex-col justify-between gap-5 relative overflow-hidden transition-all duration-300">
+            <div className="flex flex-col gap-5 relative z-10">
               <div className="flex items-center gap-3">
                 <div className="h-10 w-10 rounded-2xl bg-black border border-white/10 flex items-center justify-center shadow-inner">
                   <KeyRound className="h-5 w-5 text-white/80" />
                 </div>
                 <div>
                   <h2 className="text-base sm:text-lg font-bold text-white tracking-tight leading-tight">
-                    Secure Workspace Gate
+                    {isAdmin ? "Institution Admin Gate" : "Secure Workspace Gate"}
                   </h2>
                   <p className="text-xs text-[#86868b]">
-                    Air-gapped curriculum authentication
+                    {isAdmin ? "Authorized ERP access only" : "Air-gapped curriculum authentication"}
                   </p>
                 </div>
               </div>
 
-              {/* 3D Visual Asset Showcase (Consistent size in signin & signup) */}
-              <div className="w-full h-36 sm:h-48 lg:h-56 rounded-2xl bg-black/60 border border-white/[0.08] relative overflow-hidden flex items-center justify-center p-3 shadow-inner group">
+              {/* 3D Visual Asset Showcase */}
+              <div className="w-full h-56 rounded-2xl bg-black/60 border border-white/[0.08] relative overflow-hidden flex items-center justify-center p-3 shadow-inner group">
                 <img
-                  src="./assets/3d/auth_security_3d.jpg"
-                  alt="Axiom Security Shield"
-                  className="max-h-[110px] sm:max-h-full max-w-full object-contain rounded-xl drop-shadow-2xl group-hover:scale-105 transition-transform duration-500"
+                  src={isAdmin ? "./assets/3d/role_admin_3d.jpg" : "./assets/3d/auth_security_3d.jpg"}
+                  alt={isAdmin ? "Institution Admin ERP" : "Axiom Security Shield"}
+                  className="max-h-full max-w-full object-contain rounded-xl drop-shadow-2xl group-hover:scale-105 transition-transform duration-500"
                 />
               </div>
 
-              {/* ─── VERTICAL WORKSPACE ROLE SELECTOR (NAMES ONLY, LARGER TEXT) ─── */}
-              <div className="flex flex-col gap-2">
-                <span className="text-xs uppercase font-bold tracking-wider text-[#86868b]">
-                  Switch Workspace Role
-                </span>
-                <div className="flex flex-col gap-1.5 p-1.5 rounded-2xl bg-black border border-white/[0.08]">
-                  {roleSwitchOptions.map((opt) => {
-                    const isSelected = role === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => {
-                          setRole(opt.id);
-                          setErrorMsg(null);
-                        }}
-                        className={`flex items-center justify-between px-3.5 py-3 rounded-xl transition-all cursor-pointer ${
-                          isSelected
-                            ? "bg-[#1c1c1e] text-white shadow-sm border border-white/10"
-                            : "text-[#86868b] hover:text-white hover:bg-white/[0.03]"
-                        }`}
-                      >
-                        <div className="flex items-center gap-3">
-                          <div
-                            className={`h-8 w-8 rounded-lg flex items-center justify-center transition-colors ${
-                              isSelected ? "bg-white/10" : "bg-white/[0.04]"
-                            }`}
-                            style={{ color: isSelected ? opt.accent : "#86868b" }}
-                          >
-                            {opt.icon}
-                          </div>
-                          <span className="text-sm sm:text-base font-semibold tracking-tight">{opt.label}</span>
-                        </div>
-                        {isSelected && (
-                          <div
-                            className="h-2 w-2 rounded-full shadow-[0_0_8px_currentColor]"
-                            style={{ backgroundColor: opt.accent, color: opt.accent }}
-                          />
-                        )}
-                      </button>
-                    );
-                  })}
+              {/* Locked Active Portal Indicator (No role switching) */}
+              <div className="flex items-center gap-3.5 p-4 rounded-2xl bg-black/60 border border-white/[0.08]">
+                <div
+                  className="h-10 w-10 rounded-xl flex items-center justify-center bg-white/[0.06] shrink-0"
+                  style={{ color: currentTheme.accentColor }}
+                >
+                  {currentTheme.icon}
+                </div>
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold text-white truncate">
+                    {currentTheme.name}
+                  </div>
+                  <div className="text-xs text-[#86868b] truncate">
+                    {currentTheme.subtitle}
+                  </div>
                 </div>
               </div>
             </div>
           </div>
 
           {/* ─── RIGHT FORM PANEL (Sign In & Sign Up Form - Spacious) ─── */}
-          <div className="lg:col-span-7 p-5 sm:p-8 lg:p-11 flex flex-col justify-between gap-5 sm:gap-6 transition-all duration-300">
+          <div className="lg:col-span-7 p-4 sm:p-8 lg:p-11 flex flex-col justify-between gap-5 sm:gap-6 transition-all duration-300">
             <div>
               {/* Header Title and Tab Toggle */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 pb-4 border-b border-white/[0.08]">
-                <div className="min-h-[56px] flex flex-col justify-center">
+                <div className="sm:min-h-[56px] flex flex-col justify-center">
                   <AnimatePresence mode="wait" initial={false}>
                     <motion.div
                       key={authMode + role}
@@ -377,7 +329,7 @@ export function AuthScreen({
                       exit={{ opacity: 0, y: -5 }}
                       transition={{ duration: 0.18, ease: "easeOut" }}
                     >
-                      <h3 className="text-xl sm:text-2xl lg:text-3xl font-bold text-white tracking-tight leading-tight">
+                      <h3 className="text-lg sm:text-2xl lg:text-3xl font-bold text-white tracking-tight leading-tight">
                         {authMode === "signin" ? `Sign in to ${currentTheme.name}` : `Create ${currentTheme.name} Account`}
                       </h3>
                       <p className="text-xs sm:text-sm text-[#86868b] mt-1">
@@ -388,16 +340,16 @@ export function AuthScreen({
                 </div>
 
                 {/* Sign In vs Sign Up Tabs with Smooth Animated Pill */}
-                <div className="relative flex p-1 rounded-xl bg-black border border-white/10 flex-shrink-0 self-start sm:self-auto">
+                <div className="relative grid grid-cols-2 sm:flex p-1 rounded-xl bg-black border border-white/10 flex-shrink-0 w-full sm:w-auto">
                   <button
                     type="button"
                     onClick={() => {
                       setAuthMode("signin");
                       setErrorMsg(null);
                     }}
-                    className={`relative z-10 px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors duration-200 cursor-pointer ${
+                    className={`relative z-10 px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors duration-200 cursor-pointer text-center ${
                       authMode === "signin"
-                        ? "text-white font-bold"
+                        ? "text-white"
                         : "text-[#86868b] hover:text-white"
                     }`}
                   >
@@ -416,9 +368,9 @@ export function AuthScreen({
                       setAuthMode("signup");
                       setErrorMsg(null);
                     }}
-                    className={`relative z-10 px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors duration-200 cursor-pointer ${
+                    className={`relative z-10 px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors duration-200 cursor-pointer text-center ${
                       authMode === "signup"
-                        ? "text-white font-bold"
+                        ? "text-white"
                         : "text-[#86868b] hover:text-white"
                     }`}
                   >
@@ -638,7 +590,7 @@ export function AuthScreen({
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className={`w-full py-4 px-6 mt-3 rounded-xl text-sm sm:text-base font-semibold tracking-wide transition-all shadow-lg active:scale-[0.99] cursor-pointer flex items-center justify-center gap-2 ${currentTheme.buttonClass} disabled:opacity-50`}
+                  className={`w-full py-3.5 sm:py-4 px-5 sm:px-6 mt-2 sm:mt-3 rounded-xl text-sm sm:text-base font-semibold tracking-wide transition-all shadow-lg active:scale-[0.99] cursor-pointer flex items-center justify-center gap-2 ${currentTheme.buttonClass} disabled:opacity-50`}
                 >
                   {isSubmitting ? (
                     <AppleLoader size="sm" />
@@ -668,7 +620,7 @@ export function AuthScreen({
                 <span>
                   {isSupabaseConfigured
                     ? "Connected to Supabase Auth and synced ERP database."
-                    : "Zero telemetry. Salted PBKDF2 credentials stored locally in app.db."}
+                    : "Temporary local session mode. Any credentials work until backend auth is connected."}
                 </span>
               </div>
               <span className="font-mono text-[11px] self-end sm:self-auto">Axiom v2.4</span>

@@ -76,12 +76,12 @@ export function ArchitectureScreen({ onBack, onStart }: ArchitectureScreenProps)
 
         <div className="hidden sm:flex items-center gap-2.5 min-w-0">
           <AxiomLogo className="h-7 w-7 flex-shrink-0" />
-          <span className="text-base font-extrabold tracking-tight text-white truncate">AXIOM ARCHITECTURE</span>
+          <span className="text-base font-bold tracking-tight text-white truncate">AXIOM ARCHITECTURE</span>
         </div>
 
         <button
           onClick={onStart}
-          className="px-4 sm:px-6 py-2 sm:py-2.5 rounded-full bg-white text-black text-xs sm:text-sm font-bold shadow-lg hover:bg-neutral-200 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer shrink-0"
+          className="px-4 sm:px-6 py-2 sm:py-2.5 rounded-full bg-white text-black text-xs sm:text-sm font-semibold shadow-lg hover:bg-neutral-200 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer shrink-0"
         >
           Launch Setup
         </button>
@@ -91,7 +91,7 @@ export function ArchitectureScreen({ onBack, onStart }: ArchitectureScreenProps)
       <main className="w-full max-w-[1440px] mx-auto py-8 z-10 flex flex-col gap-8 flex-1">
         {/* Title */}
         <div className="text-center max-w-4xl mx-auto">
-          <h1 className="text-3xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-white leading-tight">
+          <h1 className="text-3xl sm:text-5xl md:text-6xl font-bold tracking-tight text-white leading-tight">
             How Axiom Works in Real-Time
           </h1>
           <p className="text-xs sm:text-sm md:text-base text-[#86868b] mt-3 leading-relaxed max-w-3xl mx-auto">
@@ -104,11 +104,10 @@ export function ArchitectureScreen({ onBack, onStart }: ArchitectureScreenProps)
           <div className="p-1 rounded-2xl flex gap-1 bg-[#161618] border border-white/10 shrink-0">
             <button
               onClick={() => setActiveTab("realtime")}
-              className={`px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer flex items-center gap-2 ${
-                activeTab === "realtime"
-                  ? "bg-[#0071e3] text-white shadow-md"
-                  : "text-[#86868b] hover:text-white"
-              }`}
+              className={`px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer flex items-center gap-2 ${activeTab === "realtime"
+                ? "bg-[#0071e3] text-white shadow-md"
+                : "text-[#86868b] hover:text-white"
+                }`}
             >
               <Zap className="h-4 w-4" />
               <span>Real-Time Query Simulation</span>
@@ -116,11 +115,10 @@ export function ArchitectureScreen({ onBack, onStart }: ArchitectureScreenProps)
 
             <button
               onClick={() => setActiveTab("pipeline")}
-              className={`px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer flex items-center gap-2 ${
-                activeTab === "pipeline"
-                  ? "bg-[#0071e3] text-white shadow-md"
-                  : "text-[#86868b] hover:text-white"
-              }`}
+              className={`px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer flex items-center gap-2 ${activeTab === "pipeline"
+                ? "bg-[#0071e3] text-white shadow-md"
+                : "text-[#86868b] hover:text-white"
+                }`}
             >
               <Layers className="h-4 w-4" />
               <span>.rssh Ingestion Pipeline</span>
@@ -128,11 +126,10 @@ export function ArchitectureScreen({ onBack, onStart }: ArchitectureScreenProps)
 
             <button
               onClick={() => setActiveTab("agents")}
-              className={`px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer flex items-center gap-2 ${
-                activeTab === "agents"
-                  ? "bg-[#0071e3] text-white shadow-md"
-                  : "text-[#86868b] hover:text-white"
-              }`}
+              className={`px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer flex items-center gap-2 ${activeTab === "agents"
+                ? "bg-[#0071e3] text-white shadow-md"
+                : "text-[#86868b] hover:text-white"
+                }`}
             >
               <Cpu className="h-4 w-4" />
               <span>Multi-Agent Controller</span>
@@ -140,11 +137,10 @@ export function ArchitectureScreen({ onBack, onStart }: ArchitectureScreenProps)
 
             <button
               onClick={() => setActiveTab("storage")}
-              className={`px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer flex items-center gap-2 ${
-                activeTab === "storage"
-                  ? "bg-[#0071e3] text-white shadow-md"
-                  : "text-[#86868b] hover:text-white"
-              }`}
+              className={`px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer flex items-center gap-2 ${activeTab === "storage"
+                ? "bg-[#0071e3] text-white shadow-md"
+                : "text-[#86868b] hover:text-white"
+                }`}
             >
               <Database className="h-4 w-4" />
               <span>Storage &amp; Vector Schemas</span>
@@ -170,7 +166,7 @@ export function ArchitectureScreen({ onBack, onStart }: ArchitectureScreenProps)
                 <button
                   onClick={runSimulation}
                   disabled={isSimulating}
-                  className="px-6 py-2.5 rounded-xl bg-white text-black disabled:opacity-50 text-xs sm:text-sm font-bold transition-all flex items-center gap-2 cursor-pointer shadow-lg hover:bg-neutral-200"
+                  className="px-6 py-2.5 rounded-xl bg-white text-black disabled:opacity-50 text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 cursor-pointer shadow-lg hover:bg-neutral-200"
                 >
                   {isSimulating ? (
                     <>
@@ -200,11 +196,10 @@ export function ArchitectureScreen({ onBack, onStart }: ArchitectureScreenProps)
             <div className="grid grid-cols-1 md:grid-cols-5 gap-4 relative w-full">
               {/* Step 1 */}
               <div
-                className={`p-5 rounded-3xl border transition-all duration-300 flex flex-col justify-between ${
-                  simulationStep >= 1
-                    ? "bg-[#1c1c1e] border-[#0071e3] shadow-lg shadow-blue-500/10 ring-1 ring-[#0071e3]"
-                    : "bg-[#121214] border-white/[0.08] opacity-60"
-                }`}
+                className={`p-5 rounded-3xl border transition-all duration-300 flex flex-col justify-between ${simulationStep >= 1
+                  ? "bg-[#1c1c1e] border-[#0071e3] shadow-lg shadow-blue-500/10 ring-1 ring-[#0071e3]"
+                  : "bg-[#121214] border-white/[0.08] opacity-60"
+                  }`}
               >
                 <div>
                   <div className="flex items-center justify-between mb-3">
@@ -223,11 +218,10 @@ export function ArchitectureScreen({ onBack, onStart }: ArchitectureScreenProps)
 
               {/* Step 2 */}
               <div
-                className={`p-5 rounded-3xl border transition-all duration-300 flex flex-col justify-between ${
-                  simulationStep >= 2
-                    ? "bg-[#1c1c1e] border-[#0071e3] shadow-lg shadow-blue-500/10 ring-1 ring-[#0071e3]"
-                    : "bg-[#121214] border-white/[0.08] opacity-60"
-                }`}
+                className={`p-5 rounded-3xl border transition-all duration-300 flex flex-col justify-between ${simulationStep >= 2
+                  ? "bg-[#1c1c1e] border-[#0071e3] shadow-lg shadow-blue-500/10 ring-1 ring-[#0071e3]"
+                  : "bg-[#121214] border-white/[0.08] opacity-60"
+                  }`}
               >
                 <div>
                   <div className="flex items-center justify-between mb-3">
@@ -246,11 +240,10 @@ export function ArchitectureScreen({ onBack, onStart }: ArchitectureScreenProps)
 
               {/* Step 3 */}
               <div
-                className={`p-5 rounded-3xl border transition-all duration-300 flex flex-col justify-between ${
-                  simulationStep >= 3
-                    ? "bg-[#1c1c1e] border-[#0071e3] shadow-lg shadow-blue-500/10 ring-1 ring-[#0071e3]"
-                    : "bg-[#121214] border-white/[0.08] opacity-60"
-                }`}
+                className={`p-5 rounded-3xl border transition-all duration-300 flex flex-col justify-between ${simulationStep >= 3
+                  ? "bg-[#1c1c1e] border-[#0071e3] shadow-lg shadow-blue-500/10 ring-1 ring-[#0071e3]"
+                  : "bg-[#121214] border-white/[0.08] opacity-60"
+                  }`}
               >
                 <div>
                   <div className="flex items-center justify-between mb-3">
@@ -269,11 +262,10 @@ export function ArchitectureScreen({ onBack, onStart }: ArchitectureScreenProps)
 
               {/* Step 4 */}
               <div
-                className={`p-5 rounded-3xl border transition-all duration-300 flex flex-col justify-between ${
-                  simulationStep >= 4
-                    ? "bg-[#1c1c1e] border-[#0071e3] shadow-lg shadow-blue-500/10 ring-1 ring-[#0071e3]"
-                    : "bg-[#121214] border-white/[0.08] opacity-60"
-                }`}
+                className={`p-5 rounded-3xl border transition-all duration-300 flex flex-col justify-between ${simulationStep >= 4
+                  ? "bg-[#1c1c1e] border-[#0071e3] shadow-lg shadow-blue-500/10 ring-1 ring-[#0071e3]"
+                  : "bg-[#121214] border-white/[0.08] opacity-60"
+                  }`}
               >
                 <div>
                   <div className="flex items-center justify-between mb-3">
@@ -292,11 +284,10 @@ export function ArchitectureScreen({ onBack, onStart }: ArchitectureScreenProps)
 
               {/* Step 5 */}
               <div
-                className={`p-5 rounded-3xl border transition-all duration-300 flex flex-col justify-between ${
-                  simulationStep >= 5
-                    ? "bg-[#1c1c1e] border-[#30d158] shadow-lg shadow-green-500/10 ring-1 ring-[#30d158]"
-                    : "bg-[#121214] border-white/[0.08] opacity-60"
-                }`}
+                className={`p-5 rounded-3xl border transition-all duration-300 flex flex-col justify-between ${simulationStep >= 5
+                  ? "bg-[#1c1c1e] border-[#30d158] shadow-lg shadow-green-500/10 ring-1 ring-[#30d158]"
+                  : "bg-[#121214] border-white/[0.08] opacity-60"
+                  }`}
               >
                 <div>
                   <div className="flex items-center justify-between mb-3">
@@ -549,7 +540,7 @@ export function ArchitectureScreen({ onBack, onStart }: ArchitectureScreenProps)
         <span>Axiom Local-First Architecture • BE Project</span>
         <button
           onClick={onStart}
-          className="text-white hover:text-[#0071e3] transition-colors font-semibold cursor-pointer"
+          className="text-white hover:text-[#0071e3] transition-colors text-xs sm:text-sm font-semibold cursor-pointer"
         >
           Proceed to Onboarding
         </button>
