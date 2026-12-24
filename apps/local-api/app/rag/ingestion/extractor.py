@@ -1,10 +1,20 @@
-"""Document Text Extractor for PDF, DOCX, PPTX, TXT, and Markdown files."""
+"""Document Text Extractor for PDF, DOCX, PPTX, images (OCR), TXT, and Markdown files."""
 
+import logging
 from pathlib import Path
 from typing import List, Dict, Any
 import pypdf
 import docx
 from pptx import Presentation
+from app.config import settings
+from app.rag.ingestion.ocr import (
+    ALLOWED_IMAGE_EXTENSIONS,
+    LocalOCREngine,
+    OCRUnavailableError,
+    OCRValidationError,
+)
+
+logger = logging.getLogger("axiom.rag.extractor")
 
 
 class DocumentExtractor:
@@ -21,11 +31,22 @@ class DocumentExtractor:
             return DocumentExtractor._extract_from_docx(file_path)
         elif ext == ".pptx":
             return DocumentExtractor._extract_from_pptx(file_path)
+        elif ext in ALLOWED_IMAGE_EXTENSIONS:
+            return DocumentExtractor._extract_from_image(file_path)
         elif ext in [".txt", ".md", ".markdown"]:
             return DocumentExtractor._extract_from_text(file_path)
         else:
             # Fallback to plain text read
             return DocumentExtractor._extract_from_text(file_path)
+
+    @staticmethod
+    def _extract_from_image(file_path: Path) -> List[Dict[str, Any]]:
+        image_bytes = file_path.read_bytes()
+        ocr_result = LocalOCREngine.get_instance().extract_text_from_bytes(
+            image_bytes, filename=file_path.name
+        )
+        clean_text = DocumentExtractor._clean_text(ocr_result.get("extracted_text", ""))
+        return [{"page_number": 1, "text": clean_text}] if clean_text else []
 
     @staticmethod
     def _extract_from_docx(file_path: Path) -> List[Dict[str, Any]]:
@@ -84,6 +105,47 @@ class DocumentExtractor:
             for idx, page in enumerate(reader.pages, 1):
                 raw_text = page.extract_text() or ""
                 clean_text = DocumentExtractor._clean_text(raw_text)
+
+                # Scanned-PDF fallback: run local offline RapidOCR on embedded images
+                if len(clean_text) < 25 and settings.OCR_PDF_FALLBACK_ENABLED:
+                    ocr_parts: List[str] = []
+                    page_images = getattr(page, "images", None) or []
+                    for img_file in page_images:
+                        img_data = getattr(img_file, "data", None)
+                        img_name = getattr(img_file, "name", None)
+                        if not img_data:
+                            continue
+                        try:
+                            res = LocalOCREngine.get_instance().extract_text_from_bytes(
+                                img_data, filename=img_name
+                            )
+                            extracted = res.get("extracted_text", "").strip()
+                            if extracted:
+                                ocr_parts.append(extracted)
+                        except OCRUnavailableError as exc:
+                            logger.warning(
+                                "Skipping scanned-PDF OCR fallback for %s (page %d): %s",
+                                file_path.name,
+                                idx,
+                                exc,
+                            )
+                            ocr_parts = []
+                            break
+                        except OCRValidationError:
+                            continue
+                        except Exception as exc:
+                            logger.warning(
+                                "OCR failed on embedded image in %s (page %d): %s",
+                                file_path.name,
+                                idx,
+                                exc,
+                            )
+                    if ocr_parts:
+                        combined = "\n".join(ocr_parts)
+                        clean_text = DocumentExtractor._clean_text(
+                            f"{clean_text}\n{combined}" if clean_text else combined
+                        )
+
                 if clean_text:
                     pages.append({
                         "page_number": idx,

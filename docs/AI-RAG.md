@@ -52,7 +52,9 @@ The platform splits RAG processing into a compilation phase (Teacher Mode) and a
 
 ### 2. Query Phase (Student Mode)
 * **Instant Mount:** The student imports the `.rssh` package. The app instantly mounts the SQLite database and links the vector store. **No embedding generation or document parsing occurs on the student's machine during import.**
-* **Local Retrieval:** Chunks matching the user's query are fetched instantly from the pre-computed local indexes.
+* **Image Input OCR Pre-Processing (Planned):** When a student attaches or pastes an image (photo of a question, textbook excerpt, whiteboard, or screenshot), the local backend runs **RapidOCR (`rapidocr` + ONNX Runtime)** with pre-bundled **PP-OCRv4 mobile** weights (`det` ~4.7 MB, `cls` ~1 MB, `en_rec` ~7.5 MB; Apache-2.0, zero PyTorch/PaddlePaddle dependency, 100% air-gapped). Extracted text is returned with per-block confidence so the student can review/edit it before Hybrid RAG retrieval and local Ollama inference. The same engine can act as a fallback for scanned PDF pages during Teacher ingestion.
+  * *Optional Math Tier:* For dedicated handwritten/printed equation-to-LaTeX extraction, **Pix2TeX (`LaTeX-OCR`, MIT, ~40–50 MB)** may be added later as an opt-in plugin.
+* **Local Retrieval:** Chunks matching the user's query (or OCR-extracted text) are fetched instantly from the pre-computed local indexes.
 
 ---
 

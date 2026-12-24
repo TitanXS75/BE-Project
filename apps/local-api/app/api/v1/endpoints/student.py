@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, Form
 from pydantic import BaseModel
 from typing import Optional, List, Dict, Any
 import uuid
@@ -10,6 +10,13 @@ from app.db.connection import init_app_database
 from app.ai.student.quiz_generator import QuizGenerator
 from app.ai.student.teach_back import TeachBackEvaluator
 from app.ai.student.study_planner import StudyPlanner
+from app.rag.ingestion.ocr import (
+    LocalOCREngine,
+    OCRImageTooLargeError,
+    OCRUnavailableError,
+    OCRValidationError,
+    get_ocr_status,
+)
 
 router = APIRouter()
 
@@ -139,3 +146,34 @@ async def create_study_plan(payload: StudyPlanRequest):
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to generate study plan: {str(e)}")
+
+
+@router.get("/ocr/status", summary="Check offline RapidOCR runtime and model status")
+async def ocr_status():
+    """Returns whether RapidOCR and local PP-OCRv4 ONNX models are ready for offline use."""
+    return get_ocr_status()
+
+
+@router.post("/ocr", summary="Extract text offline from a student-uploaded image", dependencies=[Depends(require_session_for_mutation)])
+async def extract_student_image_ocr(
+    file: UploadFile = File(...),
+    subject_id: Optional[str] = Form(None),
+):
+    """Runs local RapidOCR (PP-OCRv4 mobile ONNX) on an image in memory without persisting it."""
+    try:
+        # Read at most max_bytes + 1 so oversized payloads fail fast without exhausting RAM
+        max_bytes = settings.OCR_MAX_IMAGE_BYTES
+        image_bytes = await file.read(max_bytes + 1)
+        engine = LocalOCREngine.get_instance()
+        result = engine.extract_text_from_bytes(image_bytes, filename=file.filename)
+        if subject_id:
+            result["subject_id"] = subject_id
+        return result
+    except OCRImageTooLargeError as e:
+        raise HTTPException(status_code=413, detail=str(e))
+    except OCRValidationError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except OCRUnavailableError as e:
+        raise HTTPException(status_code=503, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Offline OCR failed: {str(e)}")

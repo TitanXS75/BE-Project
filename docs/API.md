@@ -42,6 +42,8 @@ Used in Teacher Mode to compile subjects:
 * `GET /api/v1/student/pyq-analysis/{subject_id}` - Fetch topic frequency summaries and exam predictions.
 * `POST /api/v1/student/quizzes` - Generate a customized self-assessment based on active units.
 * `POST /api/v1/student/study-plan` - Request a calendar study schedule based on exam dates.
+* `GET /api/v1/student/ocr/status` - Check offline RapidOCR package and local PP-OCRv4 ONNX model availability.
+* `POST /api/v1/student/ocr` - Extract text offline from an uploaded student image (`multipart/form-data`, PNG/JPG/WEBP/BMP, max 10 MB) using local **RapidOCR (PP-OCRv4 mobile ONNX)**. Returns `extracted_text`, `blocks` (text, bbox, confidence), `avg_confidence`, and `elapsed_ms`. The extracted text can be reviewed by the student and sent to `POST /api/v1/chat/stream` via the query or optional `ocr_context` field.
 
 ---
 

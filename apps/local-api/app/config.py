@@ -95,5 +95,15 @@ class Settings(BaseSettings):
     DEFAULT_CHAT_MODEL: str = os.getenv("DEFAULT_CHAT_MODEL", "qwen2.5-coder:7b")
     ALLOW_HASH_EMBEDDING_FALLBACK: bool = _parse_bool_env("AXIOM_ALLOW_HASH_FALLBACK", default=False)
 
+    # Offline OCR (RapidOCR + PP-OCRv4 mobile ONNX)
+    OCR_MODELS_DIR: Path = Path(os.getenv("AXIOM_OCR_MODELS_DIR", "")).expanduser() if os.getenv("AXIOM_OCR_MODELS_DIR", "").strip() else (get_default_data_dir() / "models" / "ocr")
+    OCR_DET_MODEL_PATH: str = os.getenv("AXIOM_OCR_DET_MODEL", "")
+    OCR_CLS_MODEL_PATH: str = os.getenv("AXIOM_OCR_CLS_MODEL", "")
+    OCR_REC_MODEL_PATH: str = os.getenv("AXIOM_OCR_REC_MODEL", "")
+    OCR_REC_KEYS_PATH: str = os.getenv("AXIOM_OCR_REC_KEYS", "")
+    OCR_MAX_IMAGE_BYTES: int = int(os.getenv("AXIOM_OCR_MAX_IMAGE_BYTES", str(10 * 1024 * 1024)))
+    OCR_MAX_IMAGE_DIM: int = int(os.getenv("AXIOM_OCR_MAX_IMAGE_DIM", "2200"))
+    OCR_PDF_FALLBACK_ENABLED: bool = _parse_bool_env("AXIOM_OCR_PDF_FALLBACK", default=True)
+
 
 settings = Settings()

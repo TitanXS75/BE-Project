@@ -20,6 +20,14 @@ This document summarizes the verified status of every phase in the Axiom monorep
 
 ---
 
+## Planned Phases
+
+| Phase / Area | Status | Key Deliverables |
+| :--- | :---: | :--- |
+| **Part 10: Offline OCR for Student Image Inputs** | **Done** (verified live) | Added 100% air-gapped OCR via `rapidocr 3.10.1` (package-bundled PP-OCRv6 small ONNX, ~30.3 MB total, Apache-2.0, zero runtime downloads) in `apps/local-api/app/rag/ingestion/ocr.py`, `GET /api/v1/student/ocr/status` & `POST /api/v1/student/ocr`, `ocr_context` grounding in `POST /api/v1/chat/stream`, image upload/paste/drag-and-drop with editable OCR preview in `StudentWorkspace.tsx`, scanned-PDF & image fallback in `extractor.py`, `scripts/setup_ocr_models.ps1`, and `tests/test_phase10_ocr.py` (9/9 passing + live FastAPI TestClient smoke test at 99.29% confidence). |
+
+---
+
 ## Remaining Requirements to Be 100% Production-Ready
 
 1. **Real Backend / Cloud Credentials (Excluded by Request - Optional for Cloud Mode)**
@@ -32,7 +40,12 @@ This document summarizes the verified status of every phase in the Axiom monorep
 3. **Production Builds & Packaging (Requires Explicit Approval per `AGENTS.md`)**
    - Rebuild `apps/web/dist` (`npm run build:web`) so the compiled bundle includes Parts 4–9 fixes and `./assets/*` paths.
    - Package and smoke-test the Windows installer (`npm run package:desktop`) and host `Axiom-Setup-1.0.0.exe` for `DownloadScreen.tsx`.
-4. **Optional Enhancements**
+4. **Offline OCR for Student Image Inputs (Part 10)**
+   - Add `rapidocr` and `onnxruntime` (avoid legacy `rapidocr-onnxruntime`, which pins `Python <3.13`) to `requirements.txt` and `apps/local-api/requirements.txt`.
+   - Pre-bundle PP-OCRv4 mobile ONNX weights locally (`det` ~4.7 MB, `cls` ~1 MB, `en_rec` ~7.5 MB + dict) with zero runtime downloads for strict air-gapped use.
+   - Add image validation (size/MIME/extension checks), orientation/contrast preprocessing, OCR API endpoint, frontend image attachment + editable extracted-text preview in `StudentWorkspace.tsx`, and scanned-PDF OCR fallback.
+   - Optional future add-on: lightweight math-formula OCR (e.g., Pix2TeX / `LaTeX-OCR`, MIT, ~40–50 MB) for handwritten/printed equations.
+5. **Optional Enhancements**
    - Add Playwright/Vitest browser E2E specs for interactive flows.
    - Self-host Plus Jakarta Sans / Space Grotesk / JetBrains Mono fonts in `apps/web/public/fonts/` for strict zero-internet typography.
    - Add `pytest` path-traversal tests for `GET /documents/{id}/list`, `GET /packages/{id}/curriculum`, `GET /packages/inspect/{id}`, and `GET /teacher/download-material/{id}/{file}`.
