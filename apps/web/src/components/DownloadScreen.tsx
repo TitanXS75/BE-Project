@@ -3,16 +3,18 @@
 import React, { useState } from "react";
 import { Download, Monitor, CheckCircle2, Shield, HardDrive, Terminal, Info, AlertCircle } from "lucide-react";
 import { AxiomLogo } from "./AxiomLogo";
+import { AxiomFooter } from "./AxiomFooter";
 
 interface DownloadScreenProps {
   onBack: () => void;
   onStart: () => void;
   onHowItWorks?: () => void;
+  onOpenAdminErp?: () => void;
 }
 
 const INSTALLER_PATH = "/Axiom-Setup-1.0.0.exe";
 
-export function DownloadScreen({ onBack, onStart }: DownloadScreenProps) {
+export function DownloadScreen({ onBack, onStart, onHowItWorks, onOpenAdminErp }: DownloadScreenProps) {
   const [checking, setChecking] = useState(false);
   const [downloadReady, setDownloadReady] = useState(false);
   const [installerError, setInstallerError] = useState<string | null>(null);
@@ -54,12 +56,13 @@ export function DownloadScreen({ onBack, onStart }: DownloadScreenProps) {
   };
 
   return (
-    <div className="min-h-screen w-full bg-black text-[#f5f5f7] flex flex-col justify-between py-6 px-4 sm:px-10 lg:px-16 relative overflow-x-hidden antialiased selection:bg-[#0071e3] selection:text-white">
+    <div className="min-h-screen w-full bg-black text-[#f5f5f7] flex flex-col justify-between pt-6 relative overflow-x-hidden antialiased selection:bg-[#0071e3] selection:text-white">
       {/* Ambient background glow */}
       <div className="pointer-events-none absolute -top-40 left-1/2 -translate-x-1/2 w-[900px] h-[450px] bg-[#0071e3]/15 blur-[160px] rounded-full" />
       <div className="pointer-events-none absolute bottom-10 right-10 w-[600px] h-[350px] bg-[#30d158]/08 blur-[150px] rounded-full" />
       <div className="pointer-events-none absolute top-1/2 left-10 w-[500px] h-[350px] bg-[#8b5cf6]/08 blur-[150px] rounded-full" />
 
+      <div className="w-full px-4 sm:px-10 lg:px-16 relative z-10 flex flex-col flex-1">
       {/* Top Header - Expanded Full Width */}
       <header className="w-full max-w-[1440px] mx-auto flex items-center justify-between gap-2 z-10 pb-6 border-b border-white/[0.08]">
         <button
@@ -239,17 +242,18 @@ export function DownloadScreen({ onBack, onStart }: DownloadScreenProps) {
           </div>
         </div>
       </main>
+      </div>
 
-      {/* Footer - Expanded Full Width */}
-      <footer className="w-full max-w-[1440px] mx-auto pt-6 border-t border-white/[0.08] flex items-center justify-between text-xs text-[#86868b] z-10">
-        <span>Axiom Desktop Installer • Electron Container Architecture</span>
-        <button
-          onClick={onStart}
-          className="text-white hover:text-[#0071e3] transition-colors font-semibold cursor-pointer"
-        >
-          Launch Web Version
-        </button>
-      </footer>
+      {/* Full-Bleed Cropped Axiom.exe Wordmark */}
+      <AxiomFooter
+        showDetails={false}
+        wordmark="Axiom.exe"
+        wordmarkUppercase={false}
+        onStart={onStart}
+        onHowItWorks={onHowItWorks}
+        onDownloadExe={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+        onOpenAdminErp={onOpenAdminErp}
+      />
     </div>
   );
 }

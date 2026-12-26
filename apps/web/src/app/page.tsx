@@ -7,6 +7,8 @@ import { SystemCheckScreen } from "@/components/SystemCheckScreen";
 import { ModelRecommendationScreen } from "@/components/ModelRecommendationScreen";
 import { RoleSelectionScreen } from "@/components/RoleSelectionScreen";
 import { AuthScreen, AuthUser } from "@/components/AuthScreen";
+import { PlatformAdminScreen } from "@/components/PlatformAdminScreen";
+import { AcceptInviteScreen } from "@/components/AcceptInviteScreen";
 import { WorkspaceSidebar } from "@/components/workspace/WorkspaceSidebar";
 import { WorkspaceHeader, UnitItem } from "@/components/workspace/WorkspaceHeader";
 import { StudentWorkspace, StudentTab } from "@/components/student/StudentWorkspace";
@@ -38,7 +40,7 @@ import {
 } from "@/lib/api";
 import { isSupabaseConfigured, supabase } from "@/erp/supabase";
 
-type AppScreen = "welcome" | "architecture" | "download" | "onboarding" | "system_check" | "model_recommendation" | "role_selection" | "auth" | "admin_auth" | "workspace";
+type AppScreen = "welcome" | "architecture" | "download" | "onboarding" | "system_check" | "model_recommendation" | "role_selection" | "auth" | "admin_auth" | "meadmin" | "invite" | "workspace";
 type Mode = "student" | "teacher" | "admin";
 
 const SCREEN_PATHS: Record<AppScreen, string> = {
@@ -48,6 +50,8 @@ const SCREEN_PATHS: Record<AppScreen, string> = {
   role_selection: "/role",
   auth: "/login",
   admin_auth: "/admin",
+  meadmin: "/meadmin",
+  invite: "/invite",
   onboarding: "/onboarding",
   system_check: "/system-check",
   model_recommendation: "/model-recommendation",
@@ -67,6 +71,8 @@ const PATH_TO_SCREEN: Record<string, AppScreen> = {
   "/auth": "auth",
   "/admin": "admin_auth",
   "/admin-login": "admin_auth",
+  "/meadmin": "meadmin",
+  "/invite": "invite",
   "/onboarding": "onboarding",
   "/system-check": "system_check",
   "/model-recommendation": "model_recommendation",
@@ -98,9 +104,18 @@ function normalizePath(rawPath: string): string {
 function getScreenFromLocation(): AppScreen {
   if (typeof window === "undefined") return "welcome";
   const raw = isFileProtocol()
-    ? window.location.hash.replace(/^#/, "")
+    ? window.location.hash.replace(/^#/, "").split("?")[0]
     : window.location.pathname;
   return PATH_TO_SCREEN[normalizePath(raw)] ?? "welcome";
+}
+
+function getInviteTokenFromLocation(): string {
+  if (typeof window === "undefined") return "";
+  if (isFileProtocol()) {
+    const query = window.location.hash.split("?")[1] || "";
+    return new URLSearchParams(query).get("token") || "";
+  }
+  return new URLSearchParams(window.location.search).get("token") || "";
 }
 
 function syncUrlForScreen(screen: AppScreen, replace = false): void {
@@ -130,6 +145,7 @@ function syncUrlForScreen(screen: AppScreen, replace = false): void {
 export default function Home() {
   // Navigation Screens (synchronized with URL path so reloads preserve the active page)
   const [currentScreen, setCurrentScreen] = useState<AppScreen>(() => getScreenFromLocation());
+  const [inviteToken, setInviteToken] = useState<string>(() => getInviteTokenFromLocation());
   const [mode, setMode] = useState<Mode>(() => getInitialMode(getScreenFromLocation()));
 
   const navigateTo = useCallback((screen: AppScreen, options?: { replace?: boolean }) => {
@@ -827,6 +843,7 @@ export default function Home() {
           onBack={() => navigateTo("welcome")}
           onStart={handleOpenRoleSelection}
           onDownloadExe={() => navigateTo("download")}
+          onOpenAdminErp={() => handleRoleChosen("admin")}
         />
       )}
 
@@ -836,6 +853,7 @@ export default function Home() {
           onBack={() => navigateTo("welcome")}
           onStart={handleOpenRoleSelection}
           onHowItWorks={() => navigateTo("architecture")}
+          onOpenAdminErp={() => handleRoleChosen("admin")}
         />
       )}
 
@@ -865,6 +883,34 @@ export default function Home() {
           onAuthSuccess={handleAuthSuccess}
           onBackToRoles={() => navigateTo("welcome")}
           onExitHome={() => navigateTo("welcome")}
+        />
+      )}
+
+      {/* ─── HIDDEN PLATFORM OWNER CONSOLE (/meadmin) ─── */}
+      {currentScreen === "meadmin" && (
+        <PlatformAdminScreen
+          onExitHome={() => navigateTo("welcome")}
+          onPreviewInvite={(token) => {
+            setInviteToken(token);
+            setCurrentScreen("invite");
+            if (typeof window !== "undefined") {
+              const encoded = encodeURIComponent(token);
+              const nextUrl = isFileProtocol()
+                ? `#/invite?token=${encoded}`
+                : `/invite?token=${encoded}`;
+              window.history.pushState({ screen: "invite" }, "", nextUrl);
+              window.scrollTo({ top: 0, behavior: "auto" });
+            }
+          }}
+        />
+      )}
+
+      {/* ─── INSTITUTION ADMIN INVITATION ACCEPTANCE (/invite?token=...) ─── */}
+      {currentScreen === "invite" && (
+        <AcceptInviteScreen
+          token={inviteToken}
+          onExitHome={() => navigateTo("welcome")}
+          onGoToAdminLogin={() => handleRoleChosen("admin")}
         />
       )}
 

@@ -19,14 +19,16 @@ import {
   GraduationCap
 } from "lucide-react";
 import { AxiomLogo } from "./AxiomLogo";
+import { AxiomFooter } from "./AxiomFooter";
 
 interface ArchitectureScreenProps {
   onBack: () => void;
   onStart: () => void;
   onDownloadExe?: () => void;
+  onOpenAdminErp?: () => void;
 }
 
-export function ArchitectureScreen({ onBack, onStart }: ArchitectureScreenProps) {
+export function ArchitectureScreen({ onBack, onStart, onDownloadExe, onOpenAdminErp }: ArchitectureScreenProps) {
   const [activeTab, setActiveTab] = useState<"realtime" | "pipeline" | "agents" | "storage">("realtime");
 
   // Real-time Pipeline Simulator State
@@ -59,12 +61,13 @@ export function ArchitectureScreen({ onBack, onStart }: ArchitectureScreenProps)
   };
 
   return (
-    <div className="min-h-screen w-full bg-black text-[#f5f5f7] flex flex-col justify-between py-6 px-4 sm:px-10 lg:px-16 relative overflow-x-hidden antialiased selection:bg-[#0071e3] selection:text-white">
+    <div className="min-h-screen w-full bg-black text-[#f5f5f7] flex flex-col justify-between pt-6 relative overflow-x-hidden antialiased selection:bg-[#0071e3] selection:text-white">
       {/* Ambient Lighting */}
       <div className="pointer-events-none absolute -top-40 left-1/2 -translate-x-1/2 w-[900px] h-[450px] bg-[#0071e3]/15 blur-[160px] rounded-full" />
       <div className="pointer-events-none absolute bottom-10 right-10 w-[600px] h-[350px] bg-[#30d158]/08 blur-[150px] rounded-full" />
       <div className="pointer-events-none absolute top-1/2 left-10 w-[500px] h-[350px] bg-[#8b5cf6]/08 blur-[150px] rounded-full" />
 
+      <div className="w-full px-4 sm:px-10 lg:px-16 relative z-10 flex flex-col flex-1">
       {/* Top Header - Expanded Full Width */}
       <header className="w-full max-w-[1440px] mx-auto flex items-center justify-between gap-2 z-10 pb-6 border-b border-white/[0.08]">
         <button
@@ -534,17 +537,17 @@ export function ArchitectureScreen({ onBack, onStart }: ArchitectureScreenProps)
           </div>
         )}
       </main>
+      </div>
 
-      {/* Footer - Expanded Full Width */}
-      <footer className="w-full max-w-[1440px] mx-auto pt-6 border-t border-white/[0.08] flex items-center justify-between text-xs text-[#86868b] z-10">
-        <span>Axiom Local-First Architecture • BE Project</span>
-        <button
-          onClick={onStart}
-          className="text-white hover:text-[#0071e3] transition-colors text-xs sm:text-sm font-semibold cursor-pointer"
-        >
-          Proceed to Onboarding
-        </button>
-      </footer>
+      {/* Full Footer Details + Wordmark on Learn More */}
+      <AxiomFooter
+        showDetails={true}
+        showWordmark={true}
+        onStart={onStart}
+        onHowItWorks={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+        onDownloadExe={onDownloadExe}
+        onOpenAdminErp={onOpenAdminErp}
+      />
     </div>
   );
 }

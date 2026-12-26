@@ -18,7 +18,7 @@ interface AdminWelcomeHubProps {
 
 export function AdminWelcomeHub({ onEnterTab }: AdminWelcomeHubProps) {
   return (
-    <div className="flex flex-col gap-8 max-w-6xl mx-auto w-full py-6 px-4 sm:px-8">
+    <div className="flex flex-col gap-6 sm:gap-8 w-full py-2 px-0 sm:px-2">
       {/* Hero Welcome Banner */}
       <div className="apple-card p-8 sm:p-10 rounded-3xl relative overflow-hidden border border-white/10 shadow-2xl">
         <div className="pointer-events-none absolute -right-20 -top-20 w-96 h-96 bg-emerald-500/10 blur-[140px] rounded-full" />

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import {
   ShieldCheck,
@@ -15,11 +15,14 @@ import {
   CheckCircle2,
   ChevronLeft,
   KeyRound,
-  IdCard
+  IdCard,
+  Landmark
 } from "lucide-react";
 import { AppleLoader } from "./ui/AppleLoader";
+import { AppleSelect } from "./ui/AppleSelect";
 import { loginLocalAccount, registerLocalAccount, setStoredAuthToken } from "@/lib/api";
 import { isSupabaseConfigured, supabase } from "@/erp/supabase";
+import { PlatformInstitution, PlatformStore } from "@/lib/platformStore";
 
 export interface AuthUser {
   id?: string;
@@ -28,6 +31,8 @@ export interface AuthUser {
   role: "student" | "teacher" | "admin";
   idNumber?: string;
   department?: string;
+  institutionId?: string;
+  institutionName?: string;
   provider?: "local" | "supabase" | "offline";
 }
 
@@ -55,10 +60,38 @@ export function AuthScreen({
   const [emailOrId, setEmailOrId] = useState("");
   const [idNumber, setIdNumber] = useState("");
   const [department, setDepartment] = useState("");
+  const [selectedInstitutionId, setSelectedInstitutionId] = useState("");
+  const [institutions, setInstitutions] = useState<PlatformInstitution[]>([]);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    const syncInstitutions = () => {
+      setInstitutions(PlatformStore.getInstitutions());
+    };
+    syncInstitutions();
+    window.addEventListener("storage", syncInstitutions);
+    return () => window.removeEventListener("storage", syncInstitutions);
+  }, [authMode, role]);
+
+  const institutionOptions = useMemo(
+    () =>
+      institutions.map((inst) => ({
+        value: inst.id,
+        label: inst.name,
+        badge: inst.code,
+        description: inst.location,
+        icon: <Landmark className="h-3.5 w-3.5 text-[#38bdf8]" />
+      })),
+    [institutions]
+  );
+
+  const selectedInstitution = useMemo(
+    () => institutions.find((inst) => inst.id === selectedInstitutionId) ?? null,
+    [institutions, selectedInstitutionId]
+  );
 
   // Dynamic Theme Config based on Role
   const roleThemes = {
@@ -119,6 +152,10 @@ export function AuthScreen({
         setErrorMsg("Please provide your full legal name.");
         return;
       }
+      if (!isAdmin && institutions.length > 0 && !selectedInstitution) {
+        setErrorMsg("Please select your institution to join.");
+        return;
+      }
       if (isSupabaseConfigured && password.length < 6) {
         setErrorMsg("Password must contain at least 6 characters.");
         return;
@@ -144,7 +181,9 @@ export function AuthScreen({
                 full_name: fullName.trim(),
                 role,
                 id_number: idNumber.trim() || undefined,
-                department: department.trim() || undefined
+                department: department.trim() || undefined,
+                institution_id: selectedInstitution?.id || undefined,
+                institution_name: selectedInstitution?.name || undefined
               }
             }
           });
@@ -163,6 +202,8 @@ export function AuthScreen({
             role,
             idNumber: idNumber.trim() || undefined,
             department: department.trim() || undefined,
+            institutionId: selectedInstitution?.id,
+            institutionName: selectedInstitution?.name,
             provider: "supabase"
           };
         } else {
@@ -216,8 +257,21 @@ export function AuthScreen({
           role: response.user.role,
           idNumber: response.user.idNumber,
           department: response.user.department,
+          institutionId: authMode === "signup" ? selectedInstitution?.id : undefined,
+          institutionName: authMode === "signup" ? selectedInstitution?.name : undefined,
           provider: response.provider
         };
+      }
+
+      if (authMode === "signup" && !isAdmin && selectedInstitution) {
+        PlatformStore.enrollMember({
+          institutionId: selectedInstitution.id,
+          name: verifiedUser.name,
+          email: verifiedUser.email,
+          role: role === "teacher" ? "teacher" : "student",
+          idNumber: verifiedUser.idNumber,
+          department: verifiedUser.department
+        });
       }
 
       try {
@@ -433,6 +487,33 @@ export function AuthScreen({
                           </div>
                         </div>
                       </div>
+
+                      {/* Institution Selection (Teachers & Students) */}
+                      {!isAdmin && (
+                        <div className="flex flex-col gap-1.5">
+                          <label className="text-xs font-semibold text-[#86868b] uppercase tracking-wider">
+                            Institution
+                          </label>
+                          {institutions.length > 0 ? (
+                            <AppleSelect
+                              value={selectedInstitutionId}
+                              onChange={(val) => {
+                                setSelectedInstitutionId(val);
+                                setErrorMsg(null);
+                              }}
+                              options={institutionOptions}
+                              placeholder="Select your institution"
+                              className="w-full"
+                              dropdownClassName="w-full sm:min-w-full"
+                            />
+                          ) : (
+                            <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-black/40 border border-white/[0.08] text-xs text-[#86868b]">
+                              <Landmark className="h-4 w-4 shrink-0 text-[#86868b]" />
+                              <span>No institutions registered yet. You can still continue signup while institutions are being added.</span>
+                            </div>
+                          )}
+                        </div>
+                      )}
 
                       {/* Row 2: Roll No / ID & Department */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">

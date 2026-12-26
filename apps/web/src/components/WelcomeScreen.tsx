@@ -3,6 +3,7 @@
 import React from "react";
 import { ShieldCheck, BookOpen, Package, Users2, Layers } from "lucide-react";
 import { AxiomLogo } from "./AxiomLogo";
+import { AxiomFooter } from "./AxiomFooter";
 import LogoLoop from "./LogoLoop";
 import FlowingMenu, { FlowingMenuItem } from "./FlowingMenu";
 import Strands from "./Strands";
@@ -158,13 +159,14 @@ const developerItems: FlowingMenuItem[] = [
 
 export function WelcomeScreen({ onStart, onHowItWorks, onDownloadExe, onOpenAdminErp }: WelcomeScreenProps) {
   return (
-    <div className="min-h-screen w-full flex flex-col justify-between py-6 px-4 sm:px-10 lg:px-16 bg-black text-[#f5f5f7] relative overflow-x-hidden">
-      {/* Ambient background glows */}
+    <div className="min-h-screen w-full flex flex-col justify-between pt-6 bg-black text-[#f5f5f7] relative overflow-x-hidden">
       {/* Ambient background glows - Rich Indigo/Purple Glass Illumination */}
       <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[800px] h-[400px] bg-gradient-to-b from-[#6366f1]/25 via-[#a855f7]/20 to-transparent blur-[140px] rounded-full" />
       <div className="pointer-events-none absolute top-1/4 left-10 w-[500px] h-[350px] bg-[#3b82f6]/15 blur-[150px] rounded-full" />
       <div className="pointer-events-none absolute top-1/3 right-10 w-[600px] h-[350px] bg-[#8b5cf6]/15 blur-[150px] rounded-full" />
       <div className="pointer-events-none absolute bottom-10 left-10 w-[500px] h-[300px] bg-[#06b6d4]/08 blur-[140px] rounded-full" />
+
+      <div className="w-full px-4 sm:px-10 lg:px-16 relative z-10 flex flex-col flex-1 justify-between">
 
       {/* Main Hero Content Area - Left-Aligned Split with Strands on Right */}
       <main className="w-full max-w-[1440px] mx-auto my-auto py-8 sm:py-12 z-10">
@@ -406,6 +408,16 @@ export function WelcomeScreen({ onStart, onHowItWorks, onDownloadExe, onOpenAdmi
           />
         </div>
       </section>
+      </div>
+
+      {/* SECTION 5: FULL-BLEED CROPPED AXIOM WORDMARK */}
+      <AxiomFooter
+        showDetails={false}
+        onStart={onStart}
+        onHowItWorks={onHowItWorks}
+        onDownloadExe={onDownloadExe}
+        onOpenAdminErp={onOpenAdminErp}
+      />
     </div>
   );
 }
